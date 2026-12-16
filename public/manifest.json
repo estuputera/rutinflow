@@ -1,0 +1,18 @@
+{
+  "name": "RutinFlow — Manajemen Waktu, Goals, Tugas & Habit",
+  "short_name": "RutinFlow",
+  "description": "Aplikasi pribadi manajemen waktu, goals, tugas kerjaan/kuliah, habit tracker, dan laporan bulanan terintegrasi.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#2563EB",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
