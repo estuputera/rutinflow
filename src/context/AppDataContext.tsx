@@ -22,7 +22,6 @@ import type {
   Task,
   TimeBlock,
 } from "@/types";
-import { createSeedData } from "@/lib/seedData";
 import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -30,12 +29,40 @@ import {
 import { computeLevelInfo } from "@/lib/gamification";
 import { generateId, PRIORITY_META } from "@/lib/utils";
 
-const LOCAL_STORAGE_KEY = "rutinflow_state_v1";
+const LEGACY_LOCAL_STORAGE_KEY = "rutinflow_state_v1";
+
+function createEmptyState(userId = "", displayName = "Kamu"): AppDataState {
+  return {
+    profile: {
+      id: userId,
+      display_name: displayName,
+      motto: "Langkah kecil setiap hari.",
+      bedtime_target: "23:00",
+      sleep_hours_target: 7.5,
+      city_id: "1301",
+      city_name: "Kota Jakarta",
+      xp_total: 0,
+      coins: 0,
+      level: 1,
+      notifications_enabled: true,
+    },
+    tasks: [],
+    habits: [],
+    habitLogs: [],
+    goals: [],
+    timeBlocks: [],
+    focusSessions: [],
+    countdowns: [],
+    dailyCheckins: [],
+    monthlyReflections: [],
+    xpEvents: [],
+  };
+}
 
 interface AppDataContextValue {
   state: AppDataState;
   loading: boolean;
-  storageMode: "local" | "supabase";
+  isAuthenticated: boolean;
   userEmail: string | null;
   syncError: string | null;
   clearSyncError: () => void;
@@ -83,8 +110,7 @@ interface AppDataContextValue {
   deleteMonthlyReflection: (id: string) => Promise<void>;
   // Backup / Auth
   exportJsonBackup: () => string;
-  importJsonBackup: (json: string) => boolean;
-  resetToSeedData: () => void;
+  importJsonBackup: (json: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   // UI Helpers
   quickAddOpen: boolean;
@@ -96,9 +122,8 @@ interface AppDataContextValue {
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AppDataState>(() => createSeedData());
+  const [state, setState] = useState<AppDataState>(() => createEmptyState());
   const [loading, setLoading] = useState(true);
-  const [storageMode, setStorageMode] = useState<"local" | "supabase">("local");
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -118,13 +143,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const reportDbError = useCallback(
-    (error: { message?: string; code?: string } | null | undefined, action: string) => {
+    (
+      error: { message?: string; code?: string } | null | undefined,
+      action: string
+    ) => {
       if (!error) return false;
       console.error(`[RutinFlow Supabase ${action}]`, error);
       const rawMsg = error.message || "Gagal sinkronisasi database";
-      const friendly = rawMsg.includes("does not exist") || rawMsg.includes("schema cache")
-        ? `Tabel Supabase belum dibuat (${rawMsg}). Jalankan file supabase/migrations/001_initial_schema.sql di SQL Editor Supabase.`
-        : `Gagal ${action}: ${rawMsg}`;
+      const friendly =
+        rawMsg.includes("does not exist") || rawMsg.includes("schema cache")
+          ? `Tabel Supabase belum dibuat (${rawMsg}). Jalankan file supabase/migrations/001_initial_schema.sql di SQL Editor Supabase.`
+          : `Gagal ${action}: ${rawMsg}`;
       setSyncError(friendly);
       showToast(friendly);
       return true;
@@ -132,52 +161,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const persistLocal = useCallback((next: AppDataState) => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, []);
-
-  const updateState = useCallback(
-    (updater: (prev: AppDataState) => AppDataState) => {
-      setState((prev) => {
-        const next = updater(prev);
-        if (storageMode === "local") {
-          persistLocal(next);
-        }
-        return next;
-      });
-    },
-    [storageMode, persistLocal]
-  );
-
-  const loadLocalData = useCallback(() => {
+  const clearSessionState = useCallback(() => {
     loadedUserRef.current = null;
-    setStorageMode("local");
     setUserId(null);
     setUserEmail(null);
     setSyncError(null);
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as AppDataState;
-          if (parsed && parsed.profile && Array.isArray(parsed.tasks)) {
-            setState(parsed);
-            setLoading(false);
-            return;
-          }
-        }
-        const seed = createSeedData();
-        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(seed));
-        setState(seed);
-      } catch {
-        setState(createSeedData());
-      }
-    }
+    setState(createEmptyState());
     setLoading(false);
   }, []);
 
@@ -186,7 +175,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const supabase = createSupabaseBrowserClient();
       if (!supabase) return;
 
-      setStorageMode("supabase");
       setUserId(user.id);
       setUserEmail(user.email ?? null);
       loadedUserRef.current = user.id;
@@ -215,10 +203,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         supabase.from("focus_sessions").select("*").eq("user_id", user.id),
         supabase.from("countdowns").select("*").eq("user_id", user.id),
         supabase.from("daily_checkins").select("*").eq("user_id", user.id),
-        supabase.from("monthly_reflections").select("*").eq("user_id", user.id),
+        supabase
+          .from("monthly_reflections")
+          .select("*")
+          .eq("user_id", user.id),
       ]);
 
-      // Check if schema is missing or RLS blocked
       const firstErr =
         tasksRes.error || habitsRes.error || goalsRes.error || profRes.error;
       if (firstErr) {
@@ -230,7 +220,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         user.email?.split("@")[0] ||
         "Kamu";
 
-      // Ensure profile row exists in Supabase (in case user signed up before SQL trigger)
       if (!profRes.data && !profRes.error) {
         await supabase.from("profiles").upsert({
           id: user.id,
@@ -245,18 +234,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         subByTask.set(st.task_id, arr);
       }
 
-      const seed = createSeedData();
+      const base = createEmptyState(user.id, defaultDisplayName);
       setState({
         profile: profRes.data
-          ? { ...seed.profile, ...profRes.data }
-          : {
-              ...seed.profile,
-              id: user.id,
-              display_name: defaultDisplayName,
-              xp_total: 0,
-              coins: 0,
-              level: 1,
-            },
+          ? { ...base.profile, ...profRes.data }
+          : base.profile,
         tasks: (tasksRes.data ?? []).map((t) => ({
           ...t,
           subtasks: (subByTask.get(t.id) ?? []).sort(
@@ -278,54 +260,60 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [reportDbError]
   );
 
-  // Initial load + realtime auth state listener (fixes losing data right after /login!)
   useEffect(() => {
     let active = true;
+
+    // Bersihkan sisa data lokal lama agar 100% bersih pakai Supabase
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+
     const supabase = createSupabaseBrowserClient();
+    if (!supabase || !isSupabaseConfigured()) {
+      clearSessionState();
+      return;
+    }
 
     async function init() {
-      if (supabase && isSupabaseConfigured()) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!active) return;
-        if (user) {
-          await loadCloudData(user);
-          return;
-        }
+      if (!supabase) return;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!active) return;
+      if (user) {
+        await loadCloudData(user);
+      } else {
+        clearSessionState();
       }
-      if (active) loadLocalData();
     }
 
     init();
 
-    if (supabase && isSupabaseConfigured()) {
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((event, session) => {
-        if (!active) return;
-        if (session?.user) {
-          if (
-            event === "SIGNED_IN" ||
-            loadedUserRef.current !== session.user.id
-          ) {
-            loadCloudData(session.user);
-          }
-        } else if (event === "SIGNED_OUT") {
-          loadLocalData();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (session?.user) {
+        if (
+          event === "SIGNED_IN" ||
+          loadedUserRef.current !== session.user.id
+        ) {
+          loadCloudData(session.user);
         }
-      });
-
-      return () => {
-        active = false;
-        subscription.unsubscribe();
-      };
-    }
+      } else if (event === "SIGNED_OUT") {
+        clearSessionState();
+      }
+    });
 
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
-  }, [loadCloudData, loadLocalData]);
+  }, [loadCloudData, clearSessionState]);
 
   const awardXp = useCallback(
     async (
@@ -334,11 +322,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       sourceType: string,
       sourceId?: string
     ) => {
+      if (!userId) return;
       const nextXp = Math.max(0, state.profile.xp_total + xpDelta);
       const nextCoins = Math.max(0, state.profile.coins + coinsDelta);
       const nextLevel = computeLevelInfo(nextXp).level;
 
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         profile: {
           ...prev.profile,
@@ -359,40 +348,37 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ],
       }));
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          await supabase.from("profiles").upsert({
-            id: userId,
-            display_name: state.profile.display_name,
-            xp_total: nextXp,
-            coins: nextCoins,
-            level: nextLevel,
-          });
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        await supabase.from("profiles").upsert({
+          id: userId,
+          display_name: state.profile.display_name,
+          xp_total: nextXp,
+          coins: nextCoins,
+          level: nextLevel,
+        });
       }
     },
-    [storageMode, userId, state.profile.xp_total, state.profile.coins, state.profile.display_name, updateState]
+    [userId, state.profile.xp_total, state.profile.coins, state.profile.display_name]
   );
 
   const updateProfile = useCallback(
     async (patch: Partial<Profile>) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("profiles")
-            .upsert({ id: userId, ...patch });
-          if (reportDbError(error, "simpan profil")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("profiles")
+          .upsert({ id: userId, ...patch });
+        if (reportDbError(error, "simpan profil")) return;
       }
       showToast("Pengaturan tersimpan");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const addTask = useCallback(
@@ -401,6 +387,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         subtasks?: { title: string }[];
       }
     ) => {
+      if (!userId) return;
       const id = generateId();
       const subtasks = (input.subtasks ?? [])
         .filter((s) => s.title.trim())
@@ -428,69 +415,66 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         subtasks,
       };
 
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         tasks: [newTask, ...prev.tasks],
       }));
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { subtasks: _st, ...dbTask } = newTask;
-          const { error } = await supabase
-            .from("tasks")
-            .insert({ ...dbTask, user_id: userId });
-          if (reportDbError(error, "simpan tugas")) {
-            // Rollback optimistic add if cloud write failed
-            updateState((prev) => ({
-              ...prev,
-              tasks: prev.tasks.filter((t) => t.id !== id),
-            }));
-            return;
-          }
-          if (subtasks.length > 0) {
-            const { error: subErr } = await supabase
-              .from("subtasks")
-              .insert(subtasks.map((s) => ({ ...s, user_id: userId })));
-            if (reportDbError(subErr, "simpan sub-tugas")) return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { subtasks: _st, ...dbTask } = newTask;
+        const { error } = await supabase
+          .from("tasks")
+          .insert({ ...dbTask, user_id: userId });
+        if (reportDbError(error, "simpan tugas")) {
+          setState((prev) => ({
+            ...prev,
+            tasks: prev.tasks.filter((t) => t.id !== id),
+          }));
+          return;
+        }
+        if (subtasks.length > 0) {
+          const { error: subErr } = await supabase
+            .from("subtasks")
+            .insert(subtasks.map((s) => ({ ...s, user_id: userId })));
+          if (reportDbError(subErr, "simpan sub-tugas")) return;
         }
       }
       showToast("Tugas berhasil disimpan");
     },
-    [state.tasks.length, storageMode, userId, updateState, reportDbError, showToast]
+    [state.tasks.length, userId, reportDbError, showToast]
   );
 
   const updateTask = useCallback(
     async (id: string, patch: Partial<Task>) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { subtasks: _st, ...dbPatch } = patch;
-          const { error } = await supabase
-            .from("tasks")
-            .update(dbPatch)
-            .eq("id", id)
-            .eq("user_id", userId);
-          reportDbError(error, "ubah tugas");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { subtasks: _st, ...dbPatch } = patch;
+        const { error } = await supabase
+          .from("tasks")
+          .update(dbPatch)
+          .eq("id", id)
+          .eq("user_id", userId);
+        reportDbError(error, "ubah tugas");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const toggleTask = useCallback(
     async (id: string) => {
+      if (!userId) return;
       const target = state.tasks.find((t) => t.id === id);
       if (!target) return;
       const nextDone = !target.is_completed;
       const completedAt = nextDone ? new Date().toISOString() : null;
 
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
           t.id === id
@@ -499,49 +483,47 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("tasks")
-            .update({ is_completed: nextDone, completed_at: completedAt })
-            .eq("id", id)
-            .eq("user_id", userId);
-          if (reportDbError(error, "update status tugas")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("tasks")
+          .update({ is_completed: nextDone, completed_at: completedAt })
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (reportDbError(error, "update status tugas")) return;
       }
 
       const xp = PRIORITY_META[target.priority].xp;
       await awardXp(nextDone ? xp : -xp, nextDone ? 10 : -10, "task", id);
       if (nextDone) showToast(`Tugas selesai! +${xp} XP`);
     },
-    [state.tasks, storageMode, userId, updateState, reportDbError, awardXp, showToast]
+    [state.tasks, userId, reportDbError, awardXp, showToast]
   );
 
   const deleteTask = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.filter((t) => t.id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("tasks")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          if (reportDbError(error, "hapus tugas")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("tasks")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (reportDbError(error, "hapus tugas")) return;
       }
       showToast("Tugas dihapus");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const addSubtask = useCallback(
     async (taskId: string, title: string) => {
+      if (!userId) return;
       const parent = state.tasks.find((t) => t.id === taskId);
       const st = {
         id: generateId(),
@@ -550,32 +532,31 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         is_completed: false,
         sort_order: parent ? parent.subtasks.length + 1 : 1,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
           t.id === taskId ? { ...t, subtasks: [...t.subtasks, st] } : t
         ),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("subtasks")
-            .insert({ ...st, user_id: userId });
-          reportDbError(error, "simpan sub-tugas");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("subtasks")
+          .insert({ ...st, user_id: userId });
+        reportDbError(error, "simpan sub-tugas");
       }
     },
-    [state.tasks, storageMode, userId, updateState, reportDbError]
+    [state.tasks, userId, reportDbError]
   );
 
   const toggleSubtask = useCallback(
     async (taskId: string, subtaskId: string) => {
+      if (!userId) return;
       const parent = state.tasks.find((t) => t.id === taskId);
       const target = parent?.subtasks.find((s) => s.id === subtaskId);
       const nextCompleted = !target?.is_completed;
 
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) => {
           if (t.id !== taskId) return t;
@@ -587,24 +568,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           };
         }),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("subtasks")
-            .update({ is_completed: nextCompleted })
-            .eq("id", subtaskId)
-            .eq("user_id", userId);
-          reportDbError(error, "update sub-tugas");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("subtasks")
+          .update({ is_completed: nextCompleted })
+          .eq("id", subtaskId)
+          .eq("user_id", userId);
+        reportDbError(error, "update sub-tugas");
       }
     },
-    [state.tasks, storageMode, userId, updateState, reportDbError]
+    [state.tasks, userId, reportDbError]
   );
 
   const deleteSubtask = useCallback(
     async (taskId: string, subtaskId: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
           t.id === taskId
@@ -612,23 +592,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             : t
         ),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("subtasks")
-            .delete()
-            .eq("id", subtaskId)
-            .eq("user_id", userId);
-          reportDbError(error, "hapus sub-tugas");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("subtasks")
+          .delete()
+          .eq("id", subtaskId)
+          .eq("user_id", userId);
+        reportDbError(error, "hapus sub-tugas");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const copyTasksFromDate = useCallback(
     async (fromDate: string, toDate: string) => {
+      if (!userId) return 0;
       const source = state.tasks.filter((t) => t.scheduled_date === fromDate);
       if (source.length === 0) return 0;
 
@@ -660,25 +639,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         tasks: [...clones, ...prev.tasks],
       }));
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          for (const c of clones) {
-            const { subtasks: sts, ...dbTask } = c;
-            const { error } = await supabase
-              .from("tasks")
-              .insert({ ...dbTask, user_id: userId });
-            if (reportDbError(error, "salin tugas")) return 0;
-            if (sts.length > 0) {
-              await supabase
-                .from("subtasks")
-                .insert(sts.map((s) => ({ ...s, user_id: userId })));
-            }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        for (const c of clones) {
+          const { subtasks: sts, ...dbTask } = c;
+          const { error } = await supabase
+            .from("tasks")
+            .insert({ ...dbTask, user_id: userId });
+          if (reportDbError(error, "salin tugas")) return 0;
+          if (sts.length > 0) {
+            await supabase
+              .from("subtasks")
+              .insert(sts.map((s) => ({ ...s, user_id: userId })));
           }
         }
       }
@@ -686,11 +663,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       showToast(`${clones.length} tugas disalin ke ${toDate}`);
       return clones.length;
     },
-    [state.tasks, storageMode, userId, updateState, reportDbError, showToast]
+    [state.tasks, userId, reportDbError, showToast]
   );
 
   const addHabit = useCallback(
     async (input: Omit<Habit, "id" | "is_active" | "sort_order">) => {
+      if (!userId) return;
       const id = generateId();
       const newHabit: Habit = {
         ...input,
@@ -699,62 +677,60 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         is_active: true,
         sort_order: state.habits.length + 1,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         habits: [...prev.habits, newHabit],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("habits")
-            .insert({ ...newHabit, user_id: userId });
-          if (reportDbError(error, "simpan habit")) {
-            updateState((prev) => ({
-              ...prev,
-              habits: prev.habits.filter((h) => h.id !== id),
-            }));
-            return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("habits")
+          .insert({ ...newHabit, user_id: userId });
+        if (reportDbError(error, "simpan habit")) {
+          setState((prev) => ({
+            ...prev,
+            habits: prev.habits.filter((h) => h.id !== id),
+          }));
+          return;
         }
       }
       showToast("Habit baru disimpan");
     },
-    [state.habits.length, storageMode, userId, updateState, reportDbError, showToast]
+    [state.habits.length, userId, reportDbError, showToast]
   );
 
   const deleteHabit = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         habits: prev.habits.filter((h) => h.id !== id),
         habitLogs: prev.habitLogs.filter((l) => l.habit_id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("habits")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          if (reportDbError(error, "hapus habit")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("habits")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (reportDbError(error, "hapus habit")) return;
       }
       showToast("Habit dihapus");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const toggleHabitLog = useCallback(
     async (habitId: string, logDate: string) => {
+      if (!userId) return;
       const existing = state.habitLogs.find(
         (l) => l.habit_id === habitId && l.log_date === logDate
       );
       const willBeDone = !existing?.completed;
 
       if (existing) {
-        updateState((prev) => ({
+        setState((prev) => ({
           ...prev,
           habitLogs: willBeDone
             ? prev.habitLogs.map((l) =>
@@ -769,45 +745,44 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           log_date: logDate,
           completed: true,
         };
-        updateState((prev) => ({
+        setState((prev) => ({
           ...prev,
           habitLogs: [...prev.habitLogs, newLog],
         }));
       }
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          if (willBeDone) {
-            const { error } = await supabase.from("habit_logs").upsert(
-              {
-                habit_id: habitId,
-                user_id: userId,
-                log_date: logDate,
-                completed: true,
-              },
-              { onConflict: "habit_id,log_date" }
-            );
-            if (reportDbError(error, "simpan centang habit")) return;
-          } else {
-            const { error } = await supabase
-              .from("habit_logs")
-              .delete()
-              .eq("habit_id", habitId)
-              .eq("log_date", logDate)
-              .eq("user_id", userId);
-            if (reportDbError(error, "hapus centang habit")) return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        if (willBeDone) {
+          const { error } = await supabase.from("habit_logs").upsert(
+            {
+              habit_id: habitId,
+              user_id: userId,
+              log_date: logDate,
+              completed: true,
+            },
+            { onConflict: "habit_id,log_date" }
+          );
+          if (reportDbError(error, "simpan centang habit")) return;
+        } else {
+          const { error } = await supabase
+            .from("habit_logs")
+            .delete()
+            .eq("habit_id", habitId)
+            .eq("log_date", logDate)
+            .eq("user_id", userId);
+          if (reportDbError(error, "hapus centang habit")) return;
         }
       }
 
       await awardXp(willBeDone ? 10 : -10, willBeDone ? 5 : -5, "habit", habitId);
     },
-    [state.habitLogs, storageMode, userId, updateState, reportDbError, awardXp]
+    [state.habitLogs, userId, reportDbError, awardXp]
   );
 
   const addGoal = useCallback(
     async (input: Omit<Goal, "id" | "is_completed">) => {
+      if (!userId) return;
       const id = generateId();
       const newGoal: Goal = {
         ...input,
@@ -815,49 +790,46 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         week_number: input.scope === "weekly" ? input.week_number || 1 : null,
         is_completed: input.manual_progress >= 100,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         goals: [newGoal, ...prev.goals],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("goals")
-            .insert({ ...newGoal, user_id: userId });
-          if (reportDbError(error, "simpan goal")) {
-            updateState((prev) => ({
-              ...prev,
-              goals: prev.goals.filter((g) => g.id !== id),
-            }));
-            return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("goals")
+          .insert({ ...newGoal, user_id: userId });
+        if (reportDbError(error, "simpan goal")) {
+          setState((prev) => ({
+            ...prev,
+            goals: prev.goals.filter((g) => g.id !== id),
+          }));
+          return;
         }
       }
       showToast("Goal disimpan");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const updateGoal = useCallback(
     async (id: string, patch: Partial<Goal>) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         goals: prev.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("goals")
-            .update(patch)
-            .eq("id", id)
-            .eq("user_id", userId);
-          reportDbError(error, "update goal");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("goals")
+          .update(patch)
+          .eq("id", id)
+          .eq("user_id", userId);
+        reportDbError(error, "update goal");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const toggleGoal = useCallback(
@@ -877,174 +849,169 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const deleteGoal = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         goals: prev.goals.filter((g) => g.id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("goals")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          if (reportDbError(error, "hapus goal")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("goals")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (reportDbError(error, "hapus goal")) return;
       }
       showToast("Goal dihapus");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const addTimeBlock = useCallback(
     async (tb: Omit<TimeBlock, "id">) => {
+      if (!userId) return;
       const id = generateId();
       const newTb: TimeBlock = {
         ...tb,
         id,
         task_id: tb.task_id || null,
         block_date: tb.is_recurring ? null : tb.block_date || null,
-        day_of_week: tb.is_recurring ? (tb.day_of_week ?? 1) : null,
+        day_of_week: tb.is_recurring ? tb.day_of_week ?? 1 : null,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         timeBlocks: [...prev.timeBlocks, newTb],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("time_blocks")
-            .insert({ ...newTb, user_id: userId });
-          if (reportDbError(error, "simpan jadwal")) {
-            updateState((prev) => ({
-              ...prev,
-              timeBlocks: prev.timeBlocks.filter((x) => x.id !== id),
-            }));
-            return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("time_blocks")
+          .insert({ ...newTb, user_id: userId });
+        if (reportDbError(error, "simpan jadwal")) {
+          setState((prev) => ({
+            ...prev,
+            timeBlocks: prev.timeBlocks.filter((x) => x.id !== id),
+          }));
+          return;
         }
       }
       showToast("Blok jadwal disimpan");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const deleteTimeBlock = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         timeBlocks: prev.timeBlocks.filter((tb) => tb.id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("time_blocks")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          reportDbError(error, "hapus jadwal");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("time_blocks")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        reportDbError(error, "hapus jadwal");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const addFocusSession = useCallback(
     async (session: Omit<FocusSession, "id">) => {
+      if (!userId) return;
       const id = generateId();
       const newFs: FocusSession = {
         ...session,
         id,
         task_id: session.task_id || null,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         focusSessions: [newFs, ...prev.focusSessions],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("focus_sessions")
-            .insert({ ...newFs, user_id: userId });
-          if (reportDbError(error, "simpan sesi fokus")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("focus_sessions")
+          .insert({ ...newFs, user_id: userId });
+        if (reportDbError(error, "simpan sesi fokus")) return;
       }
       const xp = Math.max(15, Math.round(session.duration_minutes * 0.8));
       await awardXp(xp, 20, "focus", newFs.id);
       showToast(`Sesi fokus ${session.duration_minutes} menit tercatat! +${xp} XP`);
     },
-    [storageMode, userId, updateState, reportDbError, awardXp, showToast]
+    [userId, reportDbError, awardXp, showToast]
   );
 
   const addCountdown = useCallback(
     async (cd: Omit<Countdown, "id">) => {
+      if (!userId) return;
       const id = generateId();
       const newCd: Countdown = { ...cd, id };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         countdowns: [...prev.countdowns, newCd],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("countdowns")
-            .insert({ ...newCd, user_id: userId });
-          if (reportDbError(error, "simpan countdown")) {
-            updateState((prev) => ({
-              ...prev,
-              countdowns: prev.countdowns.filter((c) => c.id !== id),
-            }));
-            return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("countdowns")
+          .insert({ ...newCd, user_id: userId });
+        if (reportDbError(error, "simpan countdown")) {
+          setState((prev) => ({
+            ...prev,
+            countdowns: prev.countdowns.filter((c) => c.id !== id),
+          }));
+          return;
         }
       }
       showToast("Hitung mundur disimpan");
     },
-    [storageMode, userId, updateState, reportDbError, showToast]
+    [userId, reportDbError, showToast]
   );
 
   const deleteCountdown = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         countdowns: prev.countdowns.filter((c) => c.id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("countdowns")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          reportDbError(error, "hapus countdown");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("countdowns")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        reportDbError(error, "hapus countdown");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const upsertDailyCheckin = useCallback(
     async (checkin: Omit<DailyCheckin, "id">) => {
+      if (!userId) return;
       const existing = state.dailyCheckins.find(
         (c) => c.checkin_date === checkin.checkin_date
       );
       const isFirstClose = checkin.closed_day && !existing?.closed_day;
 
       if (existing) {
-        updateState((prev) => ({
+        setState((prev) => ({
           ...prev,
           dailyCheckins: prev.dailyCheckins.map((c) =>
             c.id === existing.id ? { ...c, ...checkin } : c
           ),
         }));
       } else {
-        updateState((prev) => ({
+        setState((prev) => ({
           ...prev,
           dailyCheckins: [
             ...prev.dailyCheckins,
@@ -1053,19 +1020,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         }));
       }
 
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase.from("daily_checkins").upsert(
-            {
-              ...checkin,
-              user_id: userId,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "user_id,checkin_date" }
-          );
-          if (reportDbError(error, "simpan mood & tidur")) return;
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.from("daily_checkins").upsert(
+          {
+            ...checkin,
+            user_id: userId,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,checkin_date" }
+        );
+        if (reportDbError(error, "simpan mood & tidur")) return;
       }
 
       if (isFirstClose) {
@@ -1075,62 +1040,60 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         showToast("Check-in mood & tidur disimpan");
       }
     },
-    [state.dailyCheckins, storageMode, userId, updateState, reportDbError, awardXp, showToast]
+    [state.dailyCheckins, userId, reportDbError, awardXp, showToast]
   );
 
   const addMonthlyReflection = useCallback(
     async (ref: Omit<MonthlyReflection, "id" | "sort_order">) => {
+      if (!userId) return;
       const id = generateId();
       const newRef: MonthlyReflection = {
         ...ref,
         id,
         sort_order: state.monthlyReflections.length + 1,
       };
-      updateState((prev) => ({
+      setState((prev) => ({
         ...prev,
         monthlyReflections: [...prev.monthlyReflections, newRef],
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("monthly_reflections")
-            .insert({ ...newRef, user_id: userId });
-          if (reportDbError(error, "simpan refleksi")) {
-            updateState((prev) => ({
-              ...prev,
-              monthlyReflections: prev.monthlyReflections.filter(
-                (r) => r.id !== id
-              ),
-            }));
-            return;
-          }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("monthly_reflections")
+          .insert({ ...newRef, user_id: userId });
+        if (reportDbError(error, "simpan refleksi")) {
+          setState((prev) => ({
+            ...prev,
+            monthlyReflections: prev.monthlyReflections.filter(
+              (r) => r.id !== id
+            ),
+          }));
+          return;
         }
       }
       showToast("Catatan refleksi disimpan");
     },
-    [state.monthlyReflections.length, storageMode, userId, updateState, reportDbError, showToast]
+    [state.monthlyReflections.length, userId, reportDbError, showToast]
   );
 
   const deleteMonthlyReflection = useCallback(
     async (id: string) => {
-      updateState((prev) => ({
+      if (!userId) return;
+      setState((prev) => ({
         ...prev,
         monthlyReflections: prev.monthlyReflections.filter((r) => r.id !== id),
       }));
-      if (storageMode === "supabase" && userId) {
-        const supabase = createSupabaseBrowserClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("monthly_reflections")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId);
-          reportDbError(error, "hapus refleksi");
-        }
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("monthly_reflections")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        reportDbError(error, "hapus refleksi");
       }
     },
-    [storageMode, userId, updateState, reportDbError]
+    [userId, reportDbError]
   );
 
   const exportJsonBackup = useCallback(() => {
@@ -1138,42 +1101,131 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [state]);
 
   const importJsonBackup = useCallback(
-    (json: string) => {
+    async (json: string): Promise<boolean> => {
+      if (!userId) return false;
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return false;
+
       try {
         const parsed = JSON.parse(json) as AppDataState;
         if (!parsed.profile || !Array.isArray(parsed.tasks)) return false;
-        setState(parsed);
-        persistLocal(parsed);
-        showToast("Data backup berhasil dipulihkan");
+
+        // Remap IDs to fresh valid UUIDs and import into Supabase cleanly
+        const goalIdMap = new Map<string, string>();
+        const goalsToInsert = (parsed.goals ?? []).map((g) => {
+          const newId = generateId();
+          goalIdMap.set(g.id, newId);
+          return {
+            id: newId,
+            user_id: userId,
+            title: g.title,
+            scope: g.scope,
+            category: g.category,
+            year: g.year,
+            month: g.month,
+            week_number: g.scope === "weekly" ? g.week_number || 1 : null,
+            progress_mode: g.progress_mode || "auto",
+            manual_progress: g.manual_progress || 0,
+            is_completed: Boolean(g.is_completed),
+          };
+        });
+        if (goalsToInsert.length > 0) {
+          const { error } = await supabase.from("goals").insert(goalsToInsert);
+          if (reportDbError(error, "import goals")) return false;
+        }
+
+        const taskIdMap = new Map<string, string>();
+        const tasksToInsert = (parsed.tasks ?? []).map((t, idx) => {
+          const newId = generateId();
+          taskIdMap.set(t.id, newId);
+          return {
+            id: newId,
+            user_id: userId,
+            goal_id: t.goal_id ? goalIdMap.get(t.goal_id) ?? null : null,
+            title: t.title,
+            description: t.description || "",
+            category: t.category,
+            context_tag: t.context_tag || "",
+            priority: t.priority || "medium",
+            scheduled_date: t.scheduled_date,
+            scheduled_time: t.scheduled_time || "",
+            due_at: t.due_at || null,
+            estimated_minutes: t.estimated_minutes || 30,
+            is_completed: Boolean(t.is_completed),
+            completed_at: t.completed_at || null,
+            is_extra: Boolean(t.is_extra),
+            sort_order: idx,
+          };
+        });
+        if (tasksToInsert.length > 0) {
+          const { error } = await supabase.from("tasks").insert(tasksToInsert);
+          if (reportDbError(error, "import tugas")) return false;
+        }
+
+        const habitIdMap = new Map<string, string>();
+        const habitsToInsert = (parsed.habits ?? []).map((h, idx) => {
+          const newId = generateId();
+          habitIdMap.set(h.id, newId);
+          return {
+            id: newId,
+            user_id: userId,
+            goal_id: h.goal_id ? goalIdMap.get(h.goal_id) ?? null : null,
+            title: h.title,
+            icon: h.icon || "sparkles",
+            color: h.color || "#16A34A",
+            frequency: h.frequency || "daily",
+            time_of_day: h.time_of_day || "pagi",
+            monthly_target: h.monthly_target || 25,
+            is_active: h.is_active !== false,
+            sort_order: idx + 1,
+          };
+        });
+        if (habitsToInsert.length > 0) {
+          const { error } = await supabase.from("habits").insert(habitsToInsert);
+          if (reportDbError(error, "import habits")) return false;
+        }
+
+        const logsToInsert = (parsed.habitLogs ?? [])
+          .filter((l) => habitIdMap.has(l.habit_id))
+          .map((l) => ({
+            habit_id: habitIdMap.get(l.habit_id)!,
+            user_id: userId,
+            log_date: l.log_date,
+            completed: Boolean(l.completed),
+          }));
+        if (logsToInsert.length > 0) {
+          await supabase
+            .from("habit_logs")
+            .upsert(logsToInsert, { onConflict: "habit_id,log_date" });
+        }
+
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user) await loadCloudData(user);
+        showToast("Backup JSON berhasil diimpor ke Supabase");
         return true;
       } catch {
         return false;
       }
     },
-    [persistLocal, showToast]
+    [userId, reportDbError, loadCloudData, showToast]
   );
-
-  const resetToSeedData = useCallback(() => {
-    const seed = createSeedData();
-    setState(seed);
-    persistLocal(seed);
-    showToast("Data contoh berhasil dimuat ulang");
-  }, [persistLocal, showToast]);
 
   const signOut = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut();
     }
-    loadLocalData();
+    clearSessionState();
     showToast("Berhasil keluar akun");
-  }, [loadLocalData, showToast]);
+  }, [clearSessionState, showToast]);
 
   const value = useMemo<AppDataContextValue>(
     () => ({
       state,
       loading,
-      storageMode,
+      isAuthenticated: Boolean(userId),
       userEmail,
       syncError,
       clearSyncError,
@@ -1205,7 +1257,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deleteMonthlyReflection,
       exportJsonBackup,
       importJsonBackup,
-      resetToSeedData,
       signOut,
       quickAddOpen,
       setQuickAddOpen,
@@ -1215,7 +1266,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       loading,
-      storageMode,
+      userId,
       userEmail,
       syncError,
       clearSyncError,
@@ -1247,7 +1298,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deleteMonthlyReflection,
       exportJsonBackup,
       importJsonBackup,
-      resetToSeedData,
       signOut,
       quickAddOpen,
       eveningReviewOpen,

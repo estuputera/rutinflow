@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Sun,
   CheckSquare,
@@ -18,11 +18,11 @@ import {
   Timer,
   Plus,
   Flag,
-  LogIn,
+  LogOut,
   Menu,
   X,
   Cloud,
-  HardDrive,
+  Loader2,
 } from "lucide-react";
 import { cn, getTodayISO } from "@/lib/utils";
 import { useAppData } from "@/context/AppDataContext";
@@ -52,8 +52,10 @@ const SETTINGS_NAV = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
-    storageMode,
+    loading,
+    isAuthenticated,
     userEmail,
     syncError,
     clearSyncError,
@@ -67,9 +69,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickInput, setQuickInput] = useState("");
   const [quickType, setQuickType] = useState<"task" | "habit">("task");
 
+  useEffect(() => {
+    if (!loading && !isAuthenticated && pathname !== "/login") {
+      router.replace("/login");
+    }
+  }, [loading, isAuthenticated, pathname, router]);
+
   // Fullscreen login page without app shell
-  if (pathname.startsWith("/login")) {
+  if (pathname === "/login") {
     return <>{children}</>;
+  }
+
+  // Pure Supabase Auth Guard
+  if (loading || !isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FB] flex flex-col items-center justify-center gap-3 p-6 text-slate-600">
+        <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+          <Flag className="w-6 h-6 fill-white" />
+        </div>
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+          {loading ? "Menghubungkan ke Supabase..." : "Mengarahkan ke halaman login..."}
+        </div>
+      </div>
+    );
   }
 
   const isHabitRoute = pathname.startsWith("/habit");
@@ -119,27 +142,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
           <span
-            title={
-              storageMode === "supabase"
-                ? `Cloud Sync (${userEmail})`
-                : "Mode Lokal (LocalStorage)"
-            }
-            className={cn(
-              "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border",
-              storageMode === "supabase"
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-slate-100 text-slate-600 border-slate-200"
-            )}
+            title={`Supabase Cloud (${userEmail})`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200"
           >
-            {storageMode === "supabase" ? (
-              <>
-                <Cloud className="w-3 h-3" /> Cloud
-              </>
-            ) : (
-              <>
-                <HardDrive className="w-3 h-3" /> Lokal
-              </>
-            )}
+            <Cloud className="w-3 h-3" /> Cloud
           </span>
         </div>
 
@@ -243,10 +249,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href="/login"
                 className="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
               >
-                <LogIn className="w-4 h-4 shrink-0" />
-                <span>
-                  {storageMode === "supabase" ? "Akun Cloud" : "Sync Supabase"}
-                </span>
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Akun Cloud</span>
               </Link>
             </div>
           </div>
@@ -304,7 +308,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               { href: "/goals", label: "Goals Mingguan & Bulanan", icon: Target },
               { href: "/jadwal-sholat", label: "Jadwal Sholat", icon: MoonStar },
               { href: "/pengaturan", label: "Pengaturan & Backup", icon: Settings },
-              { href: "/login", label: "Akun & Sync Supabase", icon: LogIn },
+              { href: "/login", label: "Akun Cloud", icon: LogOut },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -353,7 +357,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Floating Quick-Add Bar (ala Rutin) */}
-      {!isRaporRoute && !pathname.startsWith("/fokus") && (
+      {!isRaporRoute && pathname !== "/fokus" && (
         <form
           onSubmit={handleInlineQuickAdd}
           className="no-print lg:hidden fixed bottom-[72px] inset-x-3 z-30 bg-white rounded-full shadow-lg border border-slate-200/90 px-2 py-1.5 flex items-center gap-2"
@@ -393,7 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </form>
       )}
 
-      {/* Mobile Bottom Nav (5 slots with floating purple Fokus button ala Rutin) */}
+      {/* Mobile Bottom Nav */}
       <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 h-16 bg-white border-t border-slate-200 z-30 px-2 grid grid-cols-5 items-center">
         <MobileNavItem href="/" label="Hari Ini" icon={Sun} active={pathname === "/"} />
         <MobileNavItem
@@ -407,7 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/fokus"
             className={cn(
               "w-12 h-12 rounded-full bg-[#5B4BCE] text-white flex items-center justify-center shadow-lg shadow-indigo-300 border-4 border-[#F4F7FB] active:scale-95 transition",
-              pathname.startsWith("/fokus") && "ring-2 ring-indigo-400"
+              pathname === "/fokus" && "ring-2 ring-indigo-400"
             )}
             aria-label="Fokus"
           >

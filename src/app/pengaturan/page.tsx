@@ -7,7 +7,6 @@ import {
   Cloud,
   Database,
   Download,
-  RotateCcw,
   Save,
   Upload,
   User,
@@ -18,12 +17,10 @@ import { PwaInstallSettingsCard } from "@/components/pwa/PwaInstallPrompt";
 export default function PengaturanPage() {
   const {
     state,
-    storageMode,
     userEmail,
     updateProfile,
     exportJsonBackup,
     importJsonBackup,
-    resetToSeedData,
     showToast,
   } = useAppData();
 
@@ -78,9 +75,9 @@ export default function PengaturanPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      const ok = importJsonBackup(String(reader.result || ""));
-      if (!ok) showToast("File JSON tidak valid");
+    reader.onload = async () => {
+      const ok = await importJsonBackup(String(reader.result || ""));
+      if (!ok) showToast("File JSON tidak valid atau gagal impor");
     };
     reader.readAsText(file);
   }
@@ -89,18 +86,18 @@ export default function PengaturanPage() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">
-          Pengaturan & Data
+          Pengaturan &amp; Data
         </h1>
         <p className="text-sm text-slate-500">
-          Atur profil pribadi, target tidur, notifikasi PWA, serta backup &
-          sinkronisasi cloud.
+          Atur profil pribadi, target tidur, install di HP, notifikasi, serta
+          backup cloud Supabase.
         </p>
       </div>
 
       {/* General Profile */}
       <section className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs">
         <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-4">
-          <User className="w-4 h-4 text-blue-600" /> Profil & Target Harian
+          <User className="w-4 h-4 text-blue-600" /> Profil &amp; Target Harian
         </h2>
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -183,7 +180,7 @@ export default function PengaturanPage() {
           onClick={requestNotificationPermission}
           className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
         >
-          Aktifkan & Uji Notifikasi Browser / PWA
+          Aktifkan &amp; Uji Notifikasi Browser / PWA
         </button>
       </section>
 
@@ -194,16 +191,14 @@ export default function PengaturanPage() {
       >
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-            <Database className="w-4 h-4 text-emerald-600" /> Data, Sync & Backup
+            <Database className="w-4 h-4 text-emerald-600" /> Data Cloud &amp; Backup
           </h2>
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
           >
             <Cloud className="w-3.5 h-3.5" />
-            {storageMode === "supabase"
-              ? `Cloud Aktif (${userEmail})`
-              : "Hubungkan Supabase Cloud →"}
+            Supabase Aktif ({userEmail})
           </Link>
         </div>
 
@@ -217,7 +212,7 @@ export default function PengaturanPage() {
           </button>
 
           <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer">
-            <Upload className="w-4 h-4" /> Import Backup JSON
+            <Upload className="w-4 h-4" /> Import Backup JSON ke Supabase
             <input
               type="file"
               accept="application/json"
@@ -225,14 +220,6 @@ export default function PengaturanPage() {
               className="hidden"
             />
           </label>
-
-          <button
-            type="button"
-            onClick={resetToSeedData}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" /> Reset ke Data Contoh
-          </button>
         </div>
       </section>
     </div>
