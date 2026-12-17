@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, Smartphone, Share, X, CheckCircle2 } from "lucide-react";
+import { Download, Smartphone, Share, X, CheckCircle2, MoreVertical } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -9,9 +9,8 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-const DISMISS_KEY = "rutinflow_pwa_banner_dismissed_v1";
+const DISMISS_KEY = "rutinflow_pwa_banner_dismissed_v2";
 
-// Shared global reference so both the floating banner and /pengaturan card can trigger install
 let deferredPromptGlobal: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 
@@ -23,6 +22,8 @@ export function usePwaInstall() {
   const [canInstall, setCanInstall] = useState(Boolean(deferredPromptGlobal));
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -32,16 +33,17 @@ export function usePwaInstall() {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
 
-    // Detect standalone installed mode
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(standalone);
 
-    // Detect iOS Safari
     const ua = window.navigator.userAgent;
     const iosDevice = /iPad|iPhone|iPod/.test(ua);
+    const androidDevice = /Android/i.test(ua);
     setIsIos(iosDevice && !standalone);
+    setIsAndroid(androidDevice && !standalone);
+    setIsMobile((iosDevice || androidDevice) && !standalone);
 
     const onSync = () => setCanInstall(Boolean(deferredPromptGlobal));
     listeners.add(onSync);
@@ -81,21 +83,21 @@ export function usePwaInstall() {
     return false;
   }
 
-  return { canInstall, isInstalled, isIos, triggerInstall };
+  return { canInstall, isInstalled, isIos, isAndroid, isMobile, triggerInstall };
 }
 
 export function PwaInstallBanner() {
-  const { canInstall, isInstalled, isIos, triggerInstall } = usePwaInstall();
-  const [dismissed, setDismissed] = useState(true);
-  const [showIosGuide, setShowIosGuide] = useState(false);
+  const { canInstall, isInstalled, isIos, isMobile, triggerInstall } = usePwaInstall();
+  const [dismissed, setDismissed] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const wasDismissed = window.localStorage.getItem(DISMISS_KEY) === "1";
-    setDismissed(wasDismissed);
+    setDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
   }, []);
 
-  if (isInstalled || dismissed || (!canInstall && !isIos)) return null;
+  // Selalu tampil di HP (Android & iPhone) atau saat browser desktop/mobile siap install
+  if (isInstalled || dismissed || (!canInstall && !isMobile)) return null;
 
   function handleDismiss() {
     setDismissed(true);
@@ -116,7 +118,7 @@ export function PwaInstallBanner() {
               Install RutinFlow di HP
             </p>
             <p className="text-[11px] text-blue-100 leading-snug">
-              Buka layar penuh seperti aplikasi asli langsung dari Home Screen.
+              Pasang di Home Screen agar buka layar penuh seperti aplikasi asli.
             </p>
           </div>
         </div>
@@ -133,10 +135,10 @@ export function PwaInstallBanner() {
           ) : (
             <button
               type="button"
-              onClick={() => setShowIosGuide((v) => !v)}
+              onClick={() => setShowGuide((v) => !v)}
               className="px-3 py-1.5 rounded-full bg-white text-blue-700 text-xs font-extrabold cursor-pointer"
             >
-              Cara Install
+              {showGuide ? "Tutup" : "Install"}
             </button>
           )}
           <button
@@ -150,13 +152,27 @@ export function PwaInstallBanner() {
         </div>
       </div>
 
-      {isIos && showIosGuide && (
-        <div className="bg-white/15 rounded-xl p-2.5 text-[11px] text-white space-y-1">
-          <p className="font-bold flex items-center gap-1">
-            <Share className="w-3.5 h-3.5" /> Cara install di iPhone (Safari):
-          </p>
-          <p>1. Ketuk tombol <strong>Bagikan (Share)</strong> di bagian bawah Safari.</p>
-          <p>2. Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong> → ketuk <strong>Tambah</strong>.</p>
+      {showGuide && !canInstall && (
+        <div className="bg-white/15 rounded-xl p-3 text-[11px] text-white space-y-1">
+          {isIos ? (
+            <>
+              <p className="font-bold flex items-center gap-1">
+                <Share className="w-3.5 h-3.5" /> Cara install di iPhone (Safari):
+              </p>
+              <p>1. Pastikan link dibuka di <strong>Safari</strong> (bukan di dalam WA/IG).</p>
+              <p>2. Ketuk tombol <strong>Bagikan (Share ⬆️)</strong> di bagian bawah.</p>
+              <p>3. Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong> → <strong>Tambah</strong>.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-bold flex items-center gap-1">
+                <MoreVertical className="w-3.5 h-3.5" /> Cara install di Android (Chrome):
+              </p>
+              <p>1. Pastikan link dibuka di <strong>Google Chrome</strong> (jika dari WA/Telegram, ketuk ⋮ → <em>Buka di Chrome</em>).</p>
+              <p>2. Ketuk ikon <strong>⋮ (titik tiga)</strong> di pojok kanan atas Chrome.</p>
+              <p>3. Pilih <strong>Install app / Tambahkan ke layar utama</strong> → ketuk <strong>Install</strong>.</p>
+            </>
+          )}
         </div>
       )}
     </div>
