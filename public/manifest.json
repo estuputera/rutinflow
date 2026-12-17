@@ -1,18 +1,61 @@
 {
+  "id": "/",
   "name": "RutinFlow — Manajemen Waktu, Goals, Tugas & Habit",
   "short_name": "RutinFlow",
   "description": "Aplikasi pribadi manajemen waktu, goals, tugas kerjaan/kuliah, habit tracker, dan laporan bulanan terintegrasi.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#F4F7FB",
   "theme_color": "#2563EB",
   "orientation": "portrait-primary",
+  "lang": "id",
+  "categories": ["productivity", "education", "lifestyle"],
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Hari Ini",
+      "short_name": "Hari Ini",
+      "url": "/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Tugas",
+      "short_name": "Tugas",
+      "url": "/tugas",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mode Fokus",
+      "short_name": "Fokus",
+      "url": "/fokus",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Rapor & Export",
+      "short_name": "Rapor",
+      "url": "/rapor",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

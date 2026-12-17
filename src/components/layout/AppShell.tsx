@@ -28,6 +28,7 @@ import { cn, getTodayISO } from "@/lib/utils";
 import { useAppData } from "@/context/AppDataContext";
 import { QuickAddModal } from "@/components/modals/QuickAddModal";
 import { EveningReviewModal } from "@/components/modals/EveningReviewModal";
+import { PwaInstallBanner } from "@/components/pwa/PwaInstallPrompt";
 
 const MAIN_NAV = [
   { href: "/", label: "Hari Ini", icon: Sun },
@@ -331,6 +332,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-7">
+          <PwaInstallBanner />
           {syncError && (
             <div className="no-print mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 flex items-start justify-between gap-3">
               <div>

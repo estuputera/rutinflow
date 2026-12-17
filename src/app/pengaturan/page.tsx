@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
+import { PwaInstallSettingsCard } from "@/components/pwa/PwaInstallPrompt";
 
 export default function PengaturanPage() {
   const {
@@ -161,6 +162,9 @@ export default function PengaturanPage() {
           </button>
         </form>
       </section>
+
+      {/* PWA Install Card */}
+      <PwaInstallSettingsCard />
 
       {/* Notifications */}
       <section
