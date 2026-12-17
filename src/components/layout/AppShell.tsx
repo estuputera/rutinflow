@@ -54,6 +54,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     storageMode,
     userEmail,
+    syncError,
+    clearSyncError,
     toastMessage,
     setQuickAddOpen,
     addTask,
@@ -329,6 +331,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-7">
+          {syncError && (
+            <div className="no-print mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 flex items-start justify-between gap-3">
+              <div>
+                <p className="font-bold">Gangguan Sinkronisasi Supabase</p>
+                <p className="mt-0.5 leading-relaxed">{syncError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={clearSyncError}
+                className="text-rose-600 hover:text-rose-900 font-bold px-1.5 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          )}
           {children}
         </div>
       </main>
