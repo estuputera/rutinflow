@@ -33,7 +33,12 @@ export function usePwaInstall() {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
 
+    const isNativeCapacitor = Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.()
+    );
     const standalone =
+      isNativeCapacitor ||
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(standalone);

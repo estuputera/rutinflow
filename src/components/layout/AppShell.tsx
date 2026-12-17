@@ -51,7 +51,10 @@ const SETTINGS_NAV = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const rawPathname = usePathname() || "/";
+  // Normalisasi trailing slash agar kompatibel dengan Android Capacitor (output: export + trailingSlash: true)
+  const pathname =
+    rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname;
   const router = useRouter();
   const {
     loading,
