@@ -7,12 +7,18 @@ import {
   Cloud,
   Database,
   Download,
+  Loader2,
   Save,
+  Sparkles,
   Upload,
   User,
 } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
 import { PwaInstallSettingsCard } from "@/components/pwa/PwaInstallPrompt";
+import {
+  createTimothyFinancePlanForEstu,
+  TIMOTHY_FINANCE_SEED_MARKER,
+} from "@/lib/timothyFinancePlan";
 
 export default function PengaturanPage() {
   const {
@@ -45,6 +51,25 @@ export default function PengaturanPage() {
       ? Notification.permission
       : "unsupported"
   );
+  const [seedingFinance, setSeedingFinance] = useState(false);
+
+  const hasFinancePlan = state.tasks.some(
+    (t) => t.title === TIMOTHY_FINANCE_SEED_MARKER
+  );
+
+  async function handleLoadFinancePlan() {
+    if (hasFinancePlan || seedingFinance) return;
+    setSeedingFinance(true);
+    try {
+      const plan = createTimothyFinancePlanForEstu();
+      const ok = await importJsonBackup(JSON.stringify(plan));
+      if (!ok) {
+        showToast("Gagal menambahkan paket keuangan ke Supabase");
+      }
+    } finally {
+      setSeedingFinance(false);
+    }
+  }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -233,6 +258,35 @@ export default function PengaturanPage() {
               className="hidden"
             />
           </label>
+        </div>
+
+        {/* 1-Klik Paket Target Keuangan Timothy Ronald */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-slate-800">
+              Paket Target Keuangan (Timothy Ronald — Spending Cap Rp 750rb)
+            </p>
+            <p className="text-[11px] text-slate-500">
+              9 Goals, 9 Tugas (+26 Sub-tugas), 3 Habit, 2 Countdown (tgl 25), &amp; 4 Refleksi langsung ke Supabase.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={hasFinancePlan || seedingFinance}
+            onClick={() => void handleLoadFinancePlan()}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-100 disabled:text-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer transition"
+          >
+            {seedingFinance ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            {hasFinancePlan
+              ? "Sudah Masuk Supabase ✓"
+              : seedingFinance
+              ? "Menyimpan..."
+              : "Masukkan ke Supabase (1 Klik)"}
+          </button>
         </div>
       </section>
     </div>
