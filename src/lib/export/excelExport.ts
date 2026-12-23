@@ -1,7 +1,13 @@
 import ExcelJS from "exceljs";
 import type { AppDataState } from "@/types";
 import type { MonthlySheetReport } from "@/lib/calculations";
-import { CATEGORY_META, MONTHS_ID, MOOD_META, WEEK_PASTEL_COLORS } from "@/lib/utils";
+import {
+  CATEGORY_META,
+  isoTimestampToLocalDate,
+  MONTHS_ID,
+  MOOD_META,
+  WEEK_PASTEL_COLORS,
+} from "@/lib/utils";
 
 function hexToArgb(hex: string): string {
   return `FF${hex.replace("#", "").toUpperCase()}`;
@@ -294,11 +300,11 @@ export async function exportIntegratedWorkbook(
   ];
   wsFocus.getRow(1).font = { bold: true };
   state.focusSessions
-    .filter((f) => f.started_at.startsWith(ym))
+    .filter((f) => isoTimestampToLocalDate(f.started_at).startsWith(ym))
     .forEach((f) => {
       const task = state.tasks.find((t) => t.id === f.task_id);
       wsFocus.addRow({
-        date: f.started_at.slice(0, 10),
+        date: isoTimestampToLocalDate(f.started_at),
         category: CATEGORY_META[f.category].label,
         mode: f.mode,
         duration: f.duration_minutes,
@@ -357,6 +363,8 @@ export async function exportIntegratedWorkbook(
   const a = document.createElement("a");
   a.href = url;
   a.download = `RutinFlow-IntegrateSheet-${ym}.xlsx`;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

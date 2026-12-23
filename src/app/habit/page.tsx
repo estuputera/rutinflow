@@ -179,6 +179,16 @@ export default function HabitPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {activeHabits.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={days.length + 1}
+                    className="py-10 text-center text-sm text-slate-400"
+                  >
+                    Belum ada habit aktif. Klik tombol <strong>+ Habit baru</strong> di bawah untuk memulai.
+                  </td>
+                </tr>
+              )}
               {activeHabits.map((habit) => {
                 const streak = computeHabitStreak(
                   habit.id,
@@ -234,7 +244,7 @@ export default function HabitPage() {
                           <button
                             type="button"
                             onClick={() => deleteHabit(habit.id)}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-rose-600 transition cursor-pointer"
+                            className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
                             title="Hapus habit"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

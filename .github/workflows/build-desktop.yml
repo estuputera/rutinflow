@@ -10,8 +10,6 @@ on:
       - "electron/**"
       - "package.json"
       - ".github/workflows/build-desktop.yml"
-    tags:
-      - "v*"
 
 jobs:
   build-desktop:

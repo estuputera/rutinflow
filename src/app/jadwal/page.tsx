@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Clock, Plus, Trash2, Calendar } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
 import {
+  addDaysISO,
   CATEGORY_META,
   cn,
   DAYS_FULL_ID,
@@ -17,7 +18,7 @@ function timeToMinutes(t: string): number {
 }
 
 export default function JadwalPage() {
-  const { state, addTimeBlock, deleteTimeBlock } = useAppData();
+  const { state, addTimeBlock, deleteTimeBlock, showToast } = useAppData();
   const [selectedDay, setSelectedDay] = useState<number>(new Date().getDay());
 
   // Form
@@ -28,16 +29,21 @@ export default function JadwalPage() {
   const [isRecurring, setIsRecurring] = useState(true);
 
   const todayISO = getTodayISO();
+  const todayDow = new Date().getDay();
+  const selectedDayTargetISO = useMemo(() => {
+    const delta = (selectedDay - todayDow + 7) % 7;
+    return addDaysISO(todayISO, delta);
+  }, [selectedDay, todayDow, todayISO]);
 
   const dayBlocks = useMemo(() => {
     return state.timeBlocks
       .filter(
         (tb) =>
           (tb.is_recurring && tb.day_of_week === selectedDay) ||
-          (!tb.is_recurring && tb.block_date === todayISO && selectedDay === new Date().getDay())
+          (!tb.is_recurring && tb.block_date === selectedDayTargetISO)
       )
       .sort((a, b) => a.start_time.localeCompare(b.start_time));
-  }, [state.timeBlocks, selectedDay, todayISO]);
+  }, [state.timeBlocks, selectedDay, selectedDayTargetISO]);
 
   // Summary hours by category for selected day
   const hoursByCat = useMemo(() => {
@@ -59,12 +65,16 @@ export default function JadwalPage() {
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
+    if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+      showToast("Jam selesai harus lebih besar dari jam mulai");
+      return;
+    }
     await addTimeBlock({
       title: title.trim(),
       category,
       is_recurring: isRecurring,
       day_of_week: isRecurring ? selectedDay : null,
-      block_date: isRecurring ? null : todayISO,
+      block_date: isRecurring ? null : selectedDayTargetISO,
       start_time: startTime,
       end_time: endTime,
       color: CATEGORY_META[category].hex,

@@ -58,6 +58,12 @@ export default function JadwalSholatPage() {
   const [times, setTimes] = useState<PrayerTimes | null>(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    if (state.profile.city_id) {
+      setCityId(state.profile.city_id);
+    }
+  }, [state.profile.city_id]);
+
   const todayISO = getTodayISO();
 
   async function fetchSchedule(targetCityId: string) {

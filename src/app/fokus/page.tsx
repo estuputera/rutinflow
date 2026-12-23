@@ -1,10 +1,10 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Play, Pause, RotateCcw, CheckCircle2, Timer, Flame } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
-import { CATEGORY_META, cn } from "@/lib/utils";
+import { CATEGORY_META, cn, isoTimestampToLocalDate } from "@/lib/utils";
 import type { Category, FocusMode } from "@/types";
 
 const PRESETS: { mode: FocusMode; label: string; minutes: number }[] = [
@@ -24,7 +24,10 @@ function FocusPageContent() {
   const [running, setRunning] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState(initialTaskId);
   const [category, setCategory] = useState<Category>("kerjaan");
+
   const startedAtRef = useRef<string | null>(null);
+  const endTimeMsRef = useRef<number | null>(null);
+  const sessionCompletedRef = useRef<boolean>(false);
 
   const openTasks = useMemo(
     () => state.tasks.filter((t) => !t.is_completed),
@@ -38,46 +41,61 @@ function FocusPageContent() {
     if (found) setCategory(found.category);
   }, [selectedTaskId, state.tasks]);
 
+  const completeSession = useCallback(
+    async (mins: number) => {
+      if (sessionCompletedRef.current) return;
+      sessionCompletedRef.current = true;
+      endTimeMsRef.current = null;
+      setRunning(false);
+
+      const actualMins = Math.max(1, mins);
+      await addFocusSession({
+        task_id: selectedTaskId || null,
+        category,
+        started_at: startedAtRef.current || new Date().toISOString(),
+        ended_at: new Date().toISOString(),
+        duration_minutes: actualMins,
+        mode,
+        completed: true,
+      });
+      startedAtRef.current = null;
+
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          new Notification("RutinFlow — Sesi Fokus Selesai!", {
+            body: `Hebat! Kamu menyelesaikan ${actualMins} menit fokus (${CATEGORY_META[category].label}).`,
+          });
+        } catch {
+          // Ignore notification errors in mobile WebView
+        }
+      }
+    },
+    [addFocusSession, selectedTaskId, category, mode]
+  );
+
+  // Wall-clock accurate interval (tetap akurat walau tab/layar HP sempat tidur)
   useEffect(() => {
     if (!running) return;
+
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setRunning(false);
-          handleCompleteSession(durationMin);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      if (!endTimeMsRef.current) return;
+      const remaining = Math.max(
+        0,
+        Math.ceil((endTimeMsRef.current - Date.now()) / 1000)
+      );
+      setSecondsLeft(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(id);
+        void completeSession(durationMin);
+      }
+    }, 500);
+
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, durationMin]);
-
-  async function handleCompleteSession(mins: number) {
-    const actualMins = Math.max(1, mins);
-    await addFocusSession({
-      task_id: selectedTaskId || null,
-      category,
-      started_at: startedAtRef.current || new Date().toISOString(),
-      ended_at: new Date().toISOString(),
-      duration_minutes: actualMins,
-      mode,
-      completed: true,
-    });
-    startedAtRef.current = null;
-
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      new Notification("RutinFlow — Sesi Fokus Selesai!", {
-        body: `Hebat! Kamu menyelesaikan ${actualMins} menit fokus (${CATEGORY_META[category].label}).`,
-      });
-    }
-  }
+  }, [running, durationMin, completeSession]);
 
   function selectPreset(p: (typeof PRESETS)[number]) {
     setRunning(false);
@@ -85,19 +103,44 @@ function FocusPageContent() {
     setDurationMin(p.minutes);
     setSecondsLeft(p.minutes * 60);
     startedAtRef.current = null;
+    endTimeMsRef.current = null;
+    sessionCompletedRef.current = false;
   }
 
   function toggleRun() {
-    if (!running && !startedAtRef.current) {
+    if (running) {
+      // Pause: freeze remaining seconds
+      if (endTimeMsRef.current) {
+        const remaining = Math.max(
+          0,
+          Math.ceil((endTimeMsRef.current - Date.now()) / 1000)
+        );
+        setSecondsLeft(remaining);
+      }
+      endTimeMsRef.current = null;
+      setRunning(false);
+      return;
+    }
+
+    // Start / Resume
+    const startSec = secondsLeft <= 0 ? durationMin * 60 : secondsLeft;
+    if (secondsLeft <= 0) {
+      setSecondsLeft(startSec);
+    }
+    if (!startedAtRef.current) {
       startedAtRef.current = new Date().toISOString();
     }
-    setRunning((r) => !r);
+    sessionCompletedRef.current = false;
+    endTimeMsRef.current = Date.now() + startSec * 1000;
+    setRunning(true);
   }
 
   function resetTimer() {
     setRunning(false);
     setSecondsLeft(durationMin * 60);
     startedAtRef.current = null;
+    endTimeMsRef.current = null;
+    sessionCompletedRef.current = false;
   }
 
   const totalSec = durationMin * 60;
@@ -214,12 +257,12 @@ function FocusPageContent() {
             <button
               type="button"
               onClick={async () => {
-                setRunning(false);
+                sessionCompletedRef.current = false;
                 const doneMins = Math.max(
                   1,
                   Math.round(elapsedSec / 60) || durationMin
                 );
-                await handleCompleteSession(doneMins);
+                await completeSession(doneMins);
                 setSecondsLeft(durationMin * 60);
               }}
               title="Catat sesi selesai sekarang"
@@ -290,7 +333,8 @@ function FocusPageContent() {
                         {task ? task.title : `Sesi Fokus ${cat.label}`}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        {fs.started_at.slice(0, 10)} · {cat.label} · {fs.mode}
+                        {isoTimestampToLocalDate(fs.started_at)} · {cat.label} ·{" "}
+                        {fs.mode}
                       </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold shrink-0">

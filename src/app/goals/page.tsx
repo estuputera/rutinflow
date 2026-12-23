@@ -6,6 +6,7 @@ import { useAppData } from "@/context/AppDataContext";
 import {
   CATEGORY_META,
   cn,
+  getWeekOfMonth,
   MONTHS_ID,
   WEEK_PASTEL_COLORS,
 } from "@/lib/utils";
@@ -30,7 +31,7 @@ export default function GoalsPage() {
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState<"weekly" | "monthly">("monthly");
   const [category, setCategory] = useState<Category>("kuliah");
-  const [weekNumber, setWeekNumber] = useState(1);
+  const [weekNumber, setWeekNumber] = useState(getWeekOfMonth(now.getDate()));
 
   // Reflection Form
   const [moodNote, setMoodNote] = useState("");
@@ -335,7 +336,8 @@ export default function GoalsPage() {
                         <button
                           type="button"
                           onClick={() => deleteGoal(goal.id)}
-                          className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 cursor-pointer"
+                          className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 text-slate-400 hover:text-rose-500 cursor-pointer"
+                          title="Hapus goal"
                         >
                           ×
                         </button>

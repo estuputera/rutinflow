@@ -39,6 +39,15 @@ export function formatDateISO(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function isoTimestampToLocalDate(ts: string | null | undefined): string {
+  if (!ts) return "";
+  // Plain YYYY-MM-DD date string — keep as-is
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts;
+  const parsed = new Date(ts);
+  if (Number.isNaN(parsed.getTime())) return ts.slice(0, 10);
+  return formatDateISO(parsed);
+}
+
 export function getTodayISO(): string {
   return formatDateISO(new Date());
 }

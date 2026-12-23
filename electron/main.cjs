@@ -43,11 +43,25 @@ function startStaticServer(outDir) {
       fs.createReadStream(filePath).pipe(res);
     });
 
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    const PREFERRED_PORT = 47821;
+    let triedFallback = false;
+
+    server.on("error", (err) => {
+      if (err && err.code === "EADDRINUSE" && !triedFallback) {
+        triedFallback = true;
+        server.listen(0, "127.0.0.1");
+        return;
+      }
+      reject(err);
+    });
+
+    server.on("listening", () => {
       const addr = server.address();
       resolve({ server, port: addr.port });
     });
+
+    // Gunakan port tetap agar sesi login Supabase tidak hilang tiap buka ulang app desktop
+    server.listen(PREFERRED_PORT, "127.0.0.1");
   });
 }
 

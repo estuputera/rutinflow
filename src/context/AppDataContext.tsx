@@ -111,6 +111,7 @@ interface AppDataContextValue {
   // Backup / Auth
   exportJsonBackup: () => string;
   importJsonBackup: (json: string) => Promise<boolean>;
+  syncAuthenticatedUser: (user: User) => Promise<void>;
   signOut: () => Promise<void>;
   // UI Helpers
   quickAddOpen: boolean;
@@ -237,7 +238,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const base = createEmptyState(user.id, defaultDisplayName);
       setState({
         profile: profRes.data
-          ? { ...base.profile, ...profRes.data }
+          ? {
+              ...base.profile,
+              ...profRes.data,
+              sleep_hours_target: Number(
+                profRes.data.sleep_hours_target ?? base.profile.sleep_hours_target
+              ),
+              xp_total: Number(profRes.data.xp_total ?? 0),
+              coins: Number(profRes.data.coins ?? 0),
+              level: Number(profRes.data.level ?? 1),
+            }
           : base.profile,
         tasks: (tasksRes.data ?? []).map((t) => ({
           ...t,
@@ -251,7 +261,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         timeBlocks: tbRes.data ?? [],
         focusSessions: focusRes.data ?? [],
         countdowns: cdRes.data ?? [],
-        dailyCheckins: checkinsRes.data ?? [],
+        dailyCheckins: (checkinsRes.data ?? []).map((c) => ({
+          ...c,
+          sleep_hours:
+            c.sleep_hours !== null && c.sleep_hours !== undefined
+              ? Number(c.sleep_hours)
+              : null,
+        })),
         monthlyReflections: reflRes.data ?? [],
         xpEvents: [],
       });
@@ -1199,6 +1215,102 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             .upsert(logsToInsert, { onConflict: "habit_id,log_date" });
         }
 
+        // Import subtasks
+        const subtasksToInsert = (parsed.tasks ?? []).flatMap((t) => {
+          const mappedTaskId = taskIdMap.get(t.id);
+          if (!mappedTaskId) return [];
+          return (t.subtasks ?? []).map((st, idx) => ({
+            id: generateId(),
+            task_id: mappedTaskId,
+            user_id: userId,
+            title: st.title,
+            is_completed: Boolean(st.is_completed),
+            sort_order: st.sort_order ?? idx + 1,
+          }));
+        });
+        if (subtasksToInsert.length > 0) {
+          await supabase.from("subtasks").insert(subtasksToInsert);
+        }
+
+        // Import time blocks
+        const blocksToInsert = (parsed.timeBlocks ?? []).map((tb) => ({
+          id: generateId(),
+          user_id: userId,
+          task_id: tb.task_id ? taskIdMap.get(tb.task_id) ?? null : null,
+          title: tb.title,
+          category: tb.category || "kerjaan",
+          is_recurring: Boolean(tb.is_recurring),
+          day_of_week: tb.is_recurring ? tb.day_of_week ?? 1 : null,
+          block_date: tb.is_recurring ? null : tb.block_date || null,
+          start_time: tb.start_time,
+          end_time: tb.end_time,
+          color: tb.color || "#2563EB",
+        }));
+        if (blocksToInsert.length > 0) {
+          await supabase.from("time_blocks").insert(blocksToInsert);
+        }
+
+        // Import focus sessions
+        const focusToInsert = (parsed.focusSessions ?? []).map((fs) => ({
+          id: generateId(),
+          user_id: userId,
+          task_id: fs.task_id ? taskIdMap.get(fs.task_id) ?? null : null,
+          category: fs.category || "kerjaan",
+          started_at: fs.started_at,
+          ended_at: fs.ended_at || fs.started_at,
+          duration_minutes: Number(fs.duration_minutes) || 25,
+          mode: fs.mode || "pomodoro",
+          completed: fs.completed !== false,
+        }));
+        if (focusToInsert.length > 0) {
+          await supabase.from("focus_sessions").insert(focusToInsert);
+        }
+
+        // Import countdowns
+        const countdownsToInsert = (parsed.countdowns ?? []).map((cd) => ({
+          id: generateId(),
+          user_id: userId,
+          title: cd.title,
+          category: cd.category || "kuliah",
+          target_date: cd.target_date,
+          is_pinned: Boolean(cd.is_pinned),
+        }));
+        if (countdownsToInsert.length > 0) {
+          await supabase.from("countdowns").insert(countdownsToInsert);
+        }
+
+        // Import daily checkins
+        const checkinsToInsert = (parsed.dailyCheckins ?? []).map((dc) => ({
+          user_id: userId,
+          checkin_date: dc.checkin_date,
+          mood: dc.mood || null,
+          sleep_hours:
+            dc.sleep_hours !== null && dc.sleep_hours !== undefined
+              ? Number(dc.sleep_hours)
+              : null,
+          evening_note: dc.evening_note || "",
+          closed_day: Boolean(dc.closed_day),
+        }));
+        if (checkinsToInsert.length > 0) {
+          await supabase
+            .from("daily_checkins")
+            .upsert(checkinsToInsert, { onConflict: "user_id,checkin_date" });
+        }
+
+        // Import monthly reflections
+        const reflToInsert = (parsed.monthlyReflections ?? []).map((r, idx) => ({
+          id: generateId(),
+          user_id: userId,
+          year: r.year,
+          month: r.month,
+          type: r.type,
+          content: r.content,
+          sort_order: r.sort_order ?? idx + 1,
+        }));
+        if (reflToInsert.length > 0) {
+          await supabase.from("monthly_reflections").insert(reflToInsert);
+        }
+
         const {
           data: { user },
         } = await supabase.auth.getUser();
@@ -1257,6 +1369,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deleteMonthlyReflection,
       exportJsonBackup,
       importJsonBackup,
+      syncAuthenticatedUser: loadCloudData,
       signOut,
       quickAddOpen,
       setQuickAddOpen,
@@ -1298,6 +1411,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       deleteMonthlyReflection,
       exportJsonBackup,
       importJsonBackup,
+      loadCloudData,
       signOut,
       quickAddOpen,
       eveningReviewOpen,

@@ -36,8 +36,10 @@ export function EveningReviewModal() {
   useEffect(() => {
     if (existing) {
       if (existing.mood) setMood(existing.mood);
-      if (typeof existing.sleep_hours === "number")
-        setSleepHours(existing.sleep_hours);
+      if (existing.sleep_hours !== null && existing.sleep_hours !== undefined) {
+        const num = Number(existing.sleep_hours);
+        if (!Number.isNaN(num) && num > 0) setSleepHours(num);
+      }
       setNote(existing.evening_note ?? "");
     }
   }, [existing]);

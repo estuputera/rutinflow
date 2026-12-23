@@ -12,7 +12,13 @@ import { useAppData } from "@/context/AppDataContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { isAuthenticated, userEmail, signOut, showToast } = useAppData();
+  const {
+    isAuthenticated,
+    userEmail,
+    syncAuthenticatedUser,
+    signOut,
+    showToast,
+  } = useAppData();
 
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -49,11 +55,14 @@ export default function LoginPage() {
         showToast("Akun dibuat! Silakan masuk dengan akun Anda.");
         setMode("login");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
+        if (data.user) {
+          await syncAuthenticatedUser(data.user);
+        }
         showToast("Login berhasil!");
         router.replace("/");
         router.refresh();

@@ -1,5 +1,5 @@
 import type { AppDataState, HabitLog } from "@/types";
-import { addDaysISO, getTodayISO } from "./utils";
+import { addDaysISO, getTodayISO, isoTimestampToLocalDate } from "./utils";
 
 export interface LevelInfo {
   level: number;
@@ -102,7 +102,7 @@ export interface DailyQuest {
 
 export function getDailyQuests(state: AppDataState, todayISO: string): DailyQuest[] {
   const focusMinutesToday = state.focusSessions
-    .filter((f) => f.completed && f.started_at.slice(0, 10) === todayISO)
+    .filter((f) => f.completed && isoTimestampToLocalDate(f.started_at) === todayISO)
     .reduce((acc, f) => acc + f.duration_minutes, 0);
 
   const habitsDoneToday = state.habitLogs.filter(
@@ -112,7 +112,7 @@ export function getDailyQuests(state: AppDataState, todayISO: string): DailyQues
   const tasksDoneToday = state.tasks.filter(
     (t) =>
       t.is_completed &&
-      ((t.completed_at && t.completed_at.slice(0, 10) === todayISO) ||
+      ((t.completed_at && isoTimestampToLocalDate(t.completed_at) === todayISO) ||
         t.scheduled_date === todayISO)
   ).length;
 

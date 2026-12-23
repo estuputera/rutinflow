@@ -45,6 +45,7 @@ export default function TugasPage() {
     addCountdown,
     deleteCountdown,
     setQuickAddOpen,
+    showToast,
   } = useAppData();
 
   const todayISO = getTodayISO();
@@ -380,7 +381,12 @@ export default function TugasPage() {
                   <button
                     key={cell.iso}
                     type="button"
-                    onClick={() => setSelectedDate(cell.iso)}
+                    onClick={() => {
+                      setSelectedDate(cell.iso);
+                      const dt = parseDateISO(cell.iso);
+                      setCalYear(dt.getFullYear());
+                      setCalMonth(dt.getMonth() + 1);
+                    }}
                     className="flex flex-col items-center justify-center py-0.5 cursor-pointer group"
                   >
                     <span
@@ -508,8 +514,12 @@ export default function TugasPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await copyTasksFromDate(copySourceDate, selectedDate);
-                    setShowCopyBox(false);
+                    const copied = await copyTasksFromDate(copySourceDate, selectedDate);
+                    if (copied === 0) {
+                      showToast(`Tidak ada tugas pada tanggal ${copySourceDate}`);
+                    } else {
+                      setShowCopyBox(false);
+                    }
                   }}
                   className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer"
                 >

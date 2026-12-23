@@ -438,19 +438,38 @@ export default function TodayPage() {
             </div>
 
             {/* Segmented Progress Bar */}
-            <div className="grid grid-cols-8 gap-1 mb-5">
-              {dailyHabits.map((h) => (
-                <div
-                  key={h.id}
-                  className={cn(
-                    "h-1.5 rounded-full transition-colors",
-                    todayHabitSet.has(h.id) ? "bg-emerald-500" : "bg-slate-100"
-                  )}
-                />
-              ))}
-            </div>
+            {dailyHabits.length > 0 && (
+              <div
+                className="grid gap-1 mb-5"
+                style={{
+                  gridTemplateColumns: `repeat(${dailyHabits.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {dailyHabits.map((h) => (
+                  <div
+                    key={h.id}
+                    className={cn(
+                      "h-1.5 rounded-full transition-colors",
+                      todayHabitSet.has(h.id) ? "bg-emerald-500" : "bg-slate-100"
+                    )}
+                  />
+                ))}
+              </div>
+            )}
 
-            <div className="space-y-4">
+            {dailyHabits.length === 0 ? (
+              <div className="py-6 text-center text-sm text-slate-400">
+                Belum ada habit harian.{" "}
+                <button
+                  type="button"
+                  onClick={() => setQuickAddOpen(true)}
+                  className="text-emerald-700 font-semibold hover:underline cursor-pointer"
+                >
+                  Tambah habit pertama
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
               {groups.map((grp) => {
                 const items = dailyHabits.filter((h) => h.time_of_day === grp.key);
                 if (items.length === 0) return null;
@@ -526,7 +545,8 @@ export default function TodayPage() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
           </section>
         </div>
 

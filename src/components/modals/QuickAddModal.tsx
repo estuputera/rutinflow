@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, CheckSquare, Leaf, Target, Hourglass, Clock } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
 import type { Category, Priority, TimeOfDay } from "@/types";
-import { cn, getTodayISO } from "@/lib/utils";
+import { cn, getTodayISO, getWeekOfMonth } from "@/lib/utils";
 
 type AddTab = "task" | "habit" | "goal" | "timeblock" | "countdown";
 
@@ -18,6 +18,7 @@ export function QuickAddModal() {
     addGoal,
     addTimeBlock,
     addCountdown,
+    showToast,
   } = useAppData();
 
   const [tab, setTab] = useState<AddTab>("task");
@@ -43,7 +44,9 @@ export function QuickAddModal() {
   const [goalTitle, setGoalTitle] = useState("");
   const [goalScope, setGoalScope] = useState<"weekly" | "monthly">("weekly");
   const [goalCategory, setGoalCategory] = useState<Category>("kuliah");
-  const [goalWeek, setGoalWeek] = useState(1);
+  const [goalWeek, setGoalWeek] = useState(() =>
+    getWeekOfMonth(new Date().getDate())
+  );
 
   // TimeBlock fields
   const [tbTitle, setTbTitle] = useState("");
@@ -57,6 +60,17 @@ export function QuickAddModal() {
   const [cdTitle, setCdTitle] = useState("");
   const [cdCategory, setCdCategory] = useState<Category>("kuliah");
   const [cdDate, setCdDate] = useState(getTodayISO());
+
+  // Refresh default tanggal saat modal dibuka (menghindari tanggal lama bila app dibiarkan lewat tengah malam)
+  useEffect(() => {
+    if (!quickAddOpen) return;
+    const today = getTodayISO();
+    const d = new Date();
+    setTaskDate(today);
+    setCdDate(today);
+    setGoalWeek(getWeekOfMonth(d.getDate()));
+    setTbDayOfWeek(d.getDay());
+  }, [quickAddOpen]);
 
   if (!quickAddOpen) return null;
 
@@ -83,6 +97,8 @@ export function QuickAddModal() {
       });
       setTaskTitle("");
       setTaskTag("");
+      setTaskTime("");
+      setTaskGoalId("");
       setTaskSubtasksRaw("");
       setQuickAddOpen(false);
     } else if (tab === "habit" && habitTitle.trim()) {
@@ -110,6 +126,10 @@ export function QuickAddModal() {
       setGoalTitle("");
       setQuickAddOpen(false);
     } else if (tab === "timeblock" && tbTitle.trim()) {
+      if (tbEnd <= tbStart) {
+        showToast("Jam selesai harus lebih besar dari jam mulai");
+        return;
+      }
       await addTimeBlock({
         title: tbTitle.trim(),
         category: tbCategory,

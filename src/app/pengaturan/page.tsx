@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -28,6 +28,18 @@ export default function PengaturanPage() {
   const [motto, setMotto] = useState(state.profile.motto);
   const [bedtime, setBedtime] = useState(state.profile.bedtime_target);
   const [sleepTarget, setSleepTarget] = useState(state.profile.sleep_hours_target);
+
+  useEffect(() => {
+    setDisplayName(state.profile.display_name);
+    setMotto(state.profile.motto);
+    setBedtime(state.profile.bedtime_target);
+    setSleepTarget(state.profile.sleep_hours_target);
+  }, [
+    state.profile.display_name,
+    state.profile.motto,
+    state.profile.bedtime_target,
+    state.profile.sleep_hours_target,
+  ]);
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
@@ -80,6 +92,7 @@ export default function PengaturanPage() {
       if (!ok) showToast("File JSON tidak valid atau gagal impor");
     };
     reader.readAsText(file);
+    e.target.value = "";
   }
 
   return (

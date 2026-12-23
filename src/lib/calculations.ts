@@ -6,7 +6,7 @@ import type {
   MoodType,
   Task,
 } from "@/types";
-import { getDaysInMonth, getWeekOfMonth } from "./utils";
+import { getDaysInMonth, getWeekOfMonth, isoTimestampToLocalDate } from "./utils";
 import { computeBestHabitStreakInMonth } from "./gamification";
 
 export interface DailyBarItem {
@@ -158,7 +158,7 @@ export function computeMonthlySheetReport(
 
   const monthTasks = state.tasks.filter((t) => t.scheduled_date.startsWith(ym));
   const monthFocus = state.focusSessions.filter(
-    (f) => f.completed && f.started_at.slice(0, 7) === ym
+    (f) => f.completed && isoTimestampToLocalDate(f.started_at).startsWith(ym)
   );
 
   // Build habit rows
@@ -236,14 +236,21 @@ export function computeMonthlySheetReport(
     const mood = checkin?.mood ?? null;
     if (mood) moodCounts[mood] += 1;
 
+    const rawSleep = checkin?.sleep_hours;
+    const parsedSleep =
+      rawSleep !== null && rawSleep !== undefined && rawSleep !== ("" as unknown)
+        ? Number(rawSleep)
+        : NaN;
     const sleepHours =
-      typeof checkin?.sleep_hours === "number" ? checkin.sleep_hours : null;
-    if (sleepHours !== null && sleepHours > 0) {
+      !Number.isNaN(parsedSleep) && parsedSleep > 0 ? parsedSleep : null;
+    if (sleepHours !== null) {
       sleepSum += sleepHours;
       sleepDays += 1;
     }
 
-    const dayFocus = monthFocus.filter((f) => f.started_at.slice(0, 10) === dateISO);
+    const dayFocus = monthFocus.filter(
+      (f) => isoTimestampToLocalDate(f.started_at) === dateISO
+    );
     const dayTasks = monthTasks.filter(
       (t) => t.scheduled_date === dateISO && t.is_completed
     );

@@ -74,15 +74,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickInput, setQuickInput] = useState("");
   const [quickType, setQuickType] = useState<"task" | "habit">("task");
 
+  const isPublicRoute = pathname === "/login" || pathname === "/download";
+
   useEffect(() => {
-    if (!loading && !isAuthenticated && pathname !== "/login") {
+    if (!loading && !isAuthenticated && !isPublicRoute) {
       router.replace("/login");
     }
-  }, [loading, isAuthenticated, pathname, router]);
+  }, [loading, isAuthenticated, isPublicRoute, router]);
 
   // Fullscreen login page without app shell
   if (pathname === "/login") {
     return <>{children}</>;
+  }
+
+  // Allow /download publicly even before login
+  if (pathname === "/download" && !isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FB] text-slate-900">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {children}
+        </div>
+      </div>
+    );
   }
 
   // Pure Supabase Auth Guard
@@ -306,8 +319,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="no-print lg:hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs">
-          <div className="absolute top-14 right-3 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 space-y-1">
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="no-print lg:hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-14 right-3 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 space-y-1"
+          >
             {[
               { href: "/jadwal", label: "Time Blocking & Jadwal", icon: Clock },
               { href: "/goals", label: "Goals Mingguan & Bulanan", icon: Target },
