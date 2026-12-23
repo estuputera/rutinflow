@@ -1,71 +1,32 @@
 const { app, BrowserWindow, shell } = require("electron");
-const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".txt": "text/plain; charset=utf-8",
-};
+const LIVE_URL = process.env.RUTINFLOW_URL || "https://rutinflowapp.vercel.app";
 
-function startStaticServer(outDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = (req.url || "/").split("?")[0];
-      const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "");
-      let filePath = path.join(outDir, safePath);
-
-      if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(filePath, "index.html");
-      } else if (!fs.existsSync(filePath)) {
-        const withIndex = path.join(outDir, safePath, "index.html");
-        if (fs.existsSync(withIndex)) {
-          filePath = withIndex;
-        } else {
-          filePath = path.join(outDir, "index.html");
-        }
-      }
-
-      const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, {
-        "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-      });
-      fs.createReadStream(filePath).pipe(res);
-    });
-
-    const PREFERRED_PORT = 47821;
-    let triedFallback = false;
-
-    server.on("error", (err) => {
-      if (err && err.code === "EADDRINUSE" && !triedFallback) {
-        triedFallback = true;
-        server.listen(0, "127.0.0.1");
-        return;
-      }
-      reject(err);
-    });
-
-    server.on("listening", () => {
-      const addr = server.address();
-      resolve({ server, port: addr.port });
-    });
-
-    // Gunakan port tetap agar sesi login Supabase tidak hilang tiap buka ulang app desktop
-    server.listen(PREFERRED_PORT, "127.0.0.1");
-  });
-}
-
-let staticServer = null;
+const OFFLINE_HTML = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RutinFlow — Koneksi Terputus</title>
+  <style>
+    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#F4F7FB; color:#0F172A; display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .card { background:#fff; border:1px solid #E2E8F0; border-radius:24px; padding:32px; max-width:380px; text-align:center; box-shadow:0 10px 30px rgba(15,23,42,.08); }
+    h1 { font-size:20px; margin:0 0 8px; }
+    p { font-size:13px; color:#64748B; line-height:1.5; margin:0 0 20px; }
+    button { background:#2563EB; color:#fff; border:none; border-radius:999px; padding:10px 22px; font-weight:700; font-size:13px; cursor:pointer; }
+    button:hover { background:#1D4ED8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Tidak Ada Koneksi Internet</h1>
+    <p>RutinFlow membutuhkan internet untuk sinkronisasi otomatis dengan Supabase Cloud.</p>
+    <button onclick="location.href='${LIVE_URL}'">Coba Lagi</button>
+  </div>
+</body>
+</html>`;
 
 async function createWindow() {
   const iconPath = app.isPackaged
@@ -86,20 +47,24 @@ async function createWindow() {
     },
   });
 
-  const targetUrl = process.env.RUTINFLOW_URL;
-  if (targetUrl) {
-    await win.loadURL(targetUrl);
-  } else {
-    const outDir = app.isPackaged
-      ? path.join(process.resourcesPath, "out")
-      : path.join(__dirname, "..", "out");
-    const started = await startStaticServer(outDir);
-    staticServer = started.server;
-    await win.loadURL(`http://127.0.0.1:${started.port}/`);
-  }
+  // Fallback rapi jika dibuka saat laptop sedang offline
+  win.webContents.on("did-fail-load", (_event, errorCode, _desc, validatedURL) => {
+    if (errorCode === -3) return; // Aborted navigation (normal)
+    if (validatedURL && validatedURL.startsWith("data:")) return;
+    void win.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(OFFLINE_HTML)}`
+    );
+  });
+
+  // Auto-update langsung dari URL Vercel — cukup install Desktop App 1x selamanya
+  await win.loadURL(LIVE_URL);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) {
+    if (
+      url.startsWith(LIVE_URL) ||
+      url.startsWith("http://127.0.0.1") ||
+      url.startsWith("http://localhost")
+    ) {
       return { action: "allow" };
     }
     shell.openExternal(url);
@@ -110,10 +75,6 @@ async function createWindow() {
 app.whenReady().then(createWindow);
 
 app.on("window-all-closed", () => {
-  if (staticServer) {
-    staticServer.close();
-    staticServer = null;
-  }
   if (process.platform !== "darwin") {
     app.quit();
   }

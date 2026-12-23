@@ -5,11 +5,14 @@ const config: CapacitorConfig = {
   appName: "RutinFlow",
   webDir: "out",
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     backgroundColor: "#F4F7FB",
   },
   server: {
+    // Auto-update langsung dari Vercel — cukup install APK 1x selamanya
+    url: "https://rutinflowapp.vercel.app",
     androidScheme: "https",
+    cleartext: false,
   },
 };
 

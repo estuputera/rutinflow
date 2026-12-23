@@ -47,20 +47,22 @@ export function usePwaInstall() {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
 
+    const ua = window.navigator.userAgent;
     const isNativeCapacitor = Boolean(
       (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
         .Capacitor?.isNativePlatform?.()
     );
-    const isElectron = /Electron/i.test(window.navigator.userAgent);
+    const isAndroidWebView = /; wv\)/i.test(ua);
+    const isElectron = /Electron/i.test(ua);
     const standalone =
       isNativeCapacitor ||
+      isAndroidWebView ||
       isElectron ||
       window.matchMedia("(display-mode: standalone)").matches ||
       window.matchMedia("(display-mode: window-controls-overlay)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(standalone);
 
-    const ua = window.navigator.userAgent;
     const iosDevice = /iPad|iPhone|iPod/.test(ua);
     const androidDevice = /Android/i.test(ua);
     const mobileDevice = iosDevice || androidDevice;
