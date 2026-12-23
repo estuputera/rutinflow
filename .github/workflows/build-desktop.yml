@@ -1,0 +1,59 @@
+name: Build Desktop Apps (Windows, macOS, Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "electron/**"
+      - "package.json"
+      - ".github/workflows/build-desktop.yml"
+    tags:
+      - "v*"
+
+jobs:
+  build-desktop:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Build static web bundle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_ALLOW_SIGNUP: ${{ secrets.NEXT_PUBLIC_ALLOW_SIGNUP || 'false' }}
+        run: npm run build:web-static
+
+      - name: Install Electron dependencies
+        working-directory: electron
+        run: npm install --no-audit --no-fund
+
+      - name: Build Desktop Installer
+        working-directory: electron
+        run: npm run build
+
+      - name: Upload Desktop Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RutinFlow-Desktop-${{ matrix.os }}
+          path: |
+            dist-desktop/*.exe
+            dist-desktop/*.dmg
+            dist-desktop/*.AppImage
+          retention-days: 30

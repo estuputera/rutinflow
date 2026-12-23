@@ -15,6 +15,7 @@ import {
   MoonStar,
   Settings,
   Database,
+  Download,
   Timer,
   Plus,
   Flag,
@@ -47,6 +48,7 @@ const MANAGE_NAV = [
 
 const SETTINGS_NAV = [
   { href: "/pengaturan", label: "Umum", icon: Settings },
+  { href: "/download", label: "Download App", icon: Download },
   { href: "/pengaturan#backup", label: "Data & backup", icon: Database },
 ];
 
@@ -311,6 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               { href: "/goals", label: "Goals Mingguan & Bulanan", icon: Target },
               { href: "/jadwal-sholat", label: "Jadwal Sholat", icon: MoonStar },
               { href: "/pengaturan", label: "Pengaturan & Backup", icon: Settings },
+              { href: "/download", label: "Download Desktop & HP", icon: Download },
               { href: "/login", label: "Akun Cloud", icon: LogOut },
             ].map((item) => {
               const Icon = item.icon;

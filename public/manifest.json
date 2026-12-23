@@ -6,10 +6,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "background_color": "#F4F7FB",
   "theme_color": "#2563EB",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "lang": "id",
   "categories": ["productivity", "education", "lifestyle"],
   "icons": [

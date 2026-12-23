@@ -31,6 +31,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# desktop / electron local build artifacts
+/dist-desktop/
+electron/node_modules/
+
 # android / capacitor local build artifacts
 android/local.properties
 *.keystore

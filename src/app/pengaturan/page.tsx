@@ -89,8 +89,8 @@ export default function PengaturanPage() {
           Pengaturan &amp; Data
         </h1>
         <p className="text-sm text-slate-500">
-          Atur profil pribadi, target tidur, install di HP, notifikasi, serta
-          backup cloud Supabase.
+          Atur profil pribadi, target tidur, download &amp; install di Desktop/HP,
+          notifikasi, serta backup cloud Supabase.
         </p>
       </div>
 
