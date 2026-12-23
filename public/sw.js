@@ -1,6 +1,5 @@
-const CACHE_NAME = "rutinflow-pwa-v1";
+const CACHE_NAME = "rutinflow-pwa-v2";
 const PRECACHE_URLS = [
-  "/",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -31,15 +30,21 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Network-first strategy: selalu ambil data terbaru (Supabase & Next.js), fallback ke cache saat offline
+// Pure Cloud network-first: selalu ambil versi terbaru dari server, hanya cache aset ikon statis
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Jangan intercept API eksternal (Supabase, MyQuran, dll.)
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/login")) return;
+
+  const isStaticAsset =
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/manifest.json" ||
+    url.pathname === "/apple-touch-icon.png";
+
+  if (!isStaticAsset) return;
 
   event.respondWith(
     fetch(req)
@@ -50,6 +55,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("/")))
+      .catch(() => caches.match(req))
   );
 });

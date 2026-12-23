@@ -6,12 +6,17 @@ export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
-      // Lightweight ping so Supabase free tier stays active
       await supabase.from("profiles").select("id").limit(1);
       return NextResponse.json({ ok: true, mode: "supabase", timestamp });
     }
-    return NextResponse.json({ ok: true, mode: "local", timestamp });
+    return NextResponse.json(
+      { ok: false, mode: "unconfigured", timestamp },
+      { status: 503 }
+    );
   } catch {
-    return NextResponse.json({ ok: true, mode: "fallback", timestamp });
+    return NextResponse.json(
+      { ok: false, mode: "error", timestamp },
+      { status: 503 }
+    );
   }
 }

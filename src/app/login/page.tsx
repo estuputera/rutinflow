@@ -3,12 +3,37 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Flag, Cloud, ArrowRight, CheckCircle2, AlertTriangle } from "lucide-react";
+import {
+  Flag,
+  Cloud,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import { useAppData } from "@/context/AppDataContext";
+
+function formatAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Email atau password salah. Pastikan tidak ada typo atau huruf besar/kecil yang keliru.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Email belum dikonfirmasi di Supabase. Konfirmasi lewat email atau Supabase Dashboard -> Authentication -> Users.";
+  }
+  if (lower.includes("user already registered")) {
+    return "Email ini sudah terdaftar. Silakan pindah ke mode Masuk.";
+  }
+  if (lower.includes("failed to fetch") || lower.includes("network")) {
+    return "Gagal terhubung ke server Supabase. Periksa koneksi internet atau cek apakah project Supabase sedang pause.";
+  }
+  return message;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,6 +48,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -41,14 +67,17 @@ export default function LoginPage() {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
     try {
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: {
-            data: { display_name: displayName || email.split("@")[0] },
+            data: {
+              display_name: displayName.trim() || cleanEmail.split("@")[0],
+            },
           },
         });
         if (error) throw error;
@@ -56,19 +85,20 @@ export default function LoginPage() {
         setMode("login");
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
-          email,
+          email: cleanEmail,
           password,
         });
         if (error) throw error;
         if (data.user) {
           await syncAuthenticatedUser(data.user);
         }
-        showToast("Login berhasil!");
+        showToast("Login Supabase berhasil!");
         router.replace("/");
         router.refresh();
       }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal autentikasi");
+      const raw = err instanceof Error ? err.message : "Gagal autentikasi";
+      setErrorMsg(formatAuthError(raw));
     } finally {
       setBusy(false);
     }
@@ -84,7 +114,7 @@ export default function LoginPage() {
           <div>
             <h1 className="font-extrabold text-xl text-slate-900">RutinFlow</h1>
             <p className="text-xs text-slate-500">
-              Manajemen Waktu, Goals, Tugas & Habit — Cloud Supabase
+              Manajemen Waktu, Goals, Tugas &amp; Habit — 100% Cloud Supabase
             </p>
           </div>
         </div>
@@ -129,7 +159,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5">
               <Cloud className="w-4 h-4 shrink-0" />
-              Masuk untuk sinkronisasi otomatis di HP &amp; Laptop
+              Masuk dengan akun Supabase (sinkron otomatis di Web, HP &amp; Desktop)
             </div>
 
             {mode === "signup" && (
@@ -152,6 +182,7 @@ export default function LoginPage() {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email@anda.com"
@@ -162,19 +193,36 @@ export default function LoginPage() {
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Password
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimal 6 karakter"
+                  className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Tampilkan password"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 leading-relaxed">
                 {errorMsg}
               </div>
             )}
