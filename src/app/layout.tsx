@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppDataProvider } from "@/context/AppDataContext";
+import { FocusTimerProvider } from "@/context/FocusTimerContext";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
@@ -53,7 +54,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen antialiased">
         <AppDataProvider>
-          <AppShell>{children}</AppShell>
+          <FocusTimerProvider>
+            <AppShell>{children}</AppShell>
+          </FocusTimerProvider>
         </AppDataProvider>
       </body>
     </html>

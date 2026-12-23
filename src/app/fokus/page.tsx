@@ -1,9 +1,18 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Play, Pause, RotateCcw, CheckCircle2, Timer, Flame } from "lucide-react";
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  CheckCircle2,
+  Timer,
+  Flame,
+  ShieldCheck,
+} from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
+import { useFocusTimer } from "@/context/FocusTimerContext";
 import { CATEGORY_META, cn, isoTimestampToLocalDate } from "@/lib/utils";
 import type { Category, FocusMode } from "@/types";
 
@@ -16,132 +25,38 @@ const PRESETS: { mode: FocusMode; label: string; minutes: number }[] = [
 function FocusPageContent() {
   const searchParams = useSearchParams();
   const initialTaskId = searchParams.get("taskId") || "";
-  const { state, addFocusSession } = useAppData();
+  const { state } = useAppData();
+  const {
+    mode,
+    durationMin,
+    secondsLeft,
+    running,
+    selectedTaskId,
+    category,
+    selectPreset,
+    setSelectedTaskId,
+    setCategory,
+    toggleRun,
+    resetTimer,
+    completeEarly,
+  } = useFocusTimer();
 
-  const [mode, setMode] = useState<FocusMode>("pomodoro");
-  const [durationMin, setDurationMin] = useState(25);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState(initialTaskId);
-  const [category, setCategory] = useState<Category>("kerjaan");
-
-  const startedAtRef = useRef<string | null>(null);
-  const endTimeMsRef = useRef<number | null>(null);
-  const sessionCompletedRef = useRef<boolean>(false);
+  const [customMinInput, setCustomMinInput] = useState(String(durationMin));
 
   const openTasks = useMemo(
     () => state.tasks.filter((t) => !t.is_completed),
     [state.tasks]
   );
 
-  // Sync category when selecting a task
+  // Pre-select task from query string if not currently running another task
   useEffect(() => {
-    if (!selectedTaskId) return;
-    const found = state.tasks.find((t) => t.id === selectedTaskId);
+    if (!initialTaskId || running) return;
+    if (selectedTaskId !== initialTaskId) {
+      setSelectedTaskId(initialTaskId);
+    }
+    const found = state.tasks.find((t) => t.id === initialTaskId);
     if (found) setCategory(found.category);
-  }, [selectedTaskId, state.tasks]);
-
-  const completeSession = useCallback(
-    async (mins: number) => {
-      if (sessionCompletedRef.current) return;
-      sessionCompletedRef.current = true;
-      endTimeMsRef.current = null;
-      setRunning(false);
-
-      const actualMins = Math.max(1, mins);
-      await addFocusSession({
-        task_id: selectedTaskId || null,
-        category,
-        started_at: startedAtRef.current || new Date().toISOString(),
-        ended_at: new Date().toISOString(),
-        duration_minutes: actualMins,
-        mode,
-        completed: true,
-      });
-      startedAtRef.current = null;
-
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted"
-      ) {
-        try {
-          new Notification("RutinFlow — Sesi Fokus Selesai!", {
-            body: `Hebat! Kamu menyelesaikan ${actualMins} menit fokus (${CATEGORY_META[category].label}).`,
-          });
-        } catch {
-          // Ignore notification errors in mobile WebView
-        }
-      }
-    },
-    [addFocusSession, selectedTaskId, category, mode]
-  );
-
-  // Wall-clock accurate interval (tetap akurat walau tab/layar HP sempat tidur)
-  useEffect(() => {
-    if (!running) return;
-
-    const id = window.setInterval(() => {
-      if (!endTimeMsRef.current) return;
-      const remaining = Math.max(
-        0,
-        Math.ceil((endTimeMsRef.current - Date.now()) / 1000)
-      );
-      setSecondsLeft(remaining);
-      if (remaining <= 0) {
-        window.clearInterval(id);
-        void completeSession(durationMin);
-      }
-    }, 500);
-
-    return () => window.clearInterval(id);
-  }, [running, durationMin, completeSession]);
-
-  function selectPreset(p: (typeof PRESETS)[number]) {
-    setRunning(false);
-    setMode(p.mode);
-    setDurationMin(p.minutes);
-    setSecondsLeft(p.minutes * 60);
-    startedAtRef.current = null;
-    endTimeMsRef.current = null;
-    sessionCompletedRef.current = false;
-  }
-
-  function toggleRun() {
-    if (running) {
-      // Pause: freeze remaining seconds
-      if (endTimeMsRef.current) {
-        const remaining = Math.max(
-          0,
-          Math.ceil((endTimeMsRef.current - Date.now()) / 1000)
-        );
-        setSecondsLeft(remaining);
-      }
-      endTimeMsRef.current = null;
-      setRunning(false);
-      return;
-    }
-
-    // Start / Resume
-    const startSec = secondsLeft <= 0 ? durationMin * 60 : secondsLeft;
-    if (secondsLeft <= 0) {
-      setSecondsLeft(startSec);
-    }
-    if (!startedAtRef.current) {
-      startedAtRef.current = new Date().toISOString();
-    }
-    sessionCompletedRef.current = false;
-    endTimeMsRef.current = Date.now() + startSec * 1000;
-    setRunning(true);
-  }
-
-  function resetTimer() {
-    setRunning(false);
-    setSecondsLeft(durationMin * 60);
-    startedAtRef.current = null;
-    endTimeMsRef.current = null;
-    sessionCompletedRef.current = false;
-  }
+  }, [initialTaskId, running, selectedTaskId, state.tasks, setSelectedTaskId, setCategory]);
 
   const totalSec = durationMin * 60;
   const elapsedSec = totalSec - secondsLeft;
@@ -163,8 +78,8 @@ function FocusPageContent() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Mode Fokus</h1>
           <p className="text-sm text-slate-500">
-            Timer Pomodoro & Deep Work yang langsung mencatat progres ke XP dan
-            Integrate Sheet.
+            Timer Pomodoro &amp; Deep Work yang tetap berjalan di latar belakang
+            meski pindah halaman, tab ditutup, atau HP mati.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
@@ -177,12 +92,15 @@ function FocusPageContent() {
         {/* Timer Card */}
         <section className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col items-center">
           {/* Preset Pills */}
-          <div className="flex flex-wrap justify-center gap-2 mb-6">
+          <div className="flex flex-wrap justify-center items-center gap-2 mb-6">
             {PRESETS.map((p) => (
               <button
                 key={p.mode}
                 type="button"
-                onClick={() => selectPreset(p)}
+                onClick={() => {
+                  selectPreset(p.mode, p.minutes);
+                  setCustomMinInput(String(p.minutes));
+                }}
                 className={cn(
                   "px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer",
                   mode === p.mode
@@ -193,6 +111,32 @@ function FocusPageContent() {
                 {p.label}
               </button>
             ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const mins = Number(customMinInput);
+                if (mins >= 1 && mins <= 240) {
+                  selectPreset("custom", mins);
+                }
+              }}
+              className="inline-flex items-center gap-1 bg-slate-100 rounded-full px-2.5 py-1"
+            >
+              <input
+                type="number"
+                min={1}
+                max={240}
+                value={customMinInput}
+                onChange={(e) => setCustomMinInput(e.target.value)}
+                className="w-11 bg-transparent text-xs font-bold text-slate-700 text-center outline-none"
+                aria-label="Menit kustom"
+              />
+              <button
+                type="submit"
+                className="text-[11px] font-bold text-[#5B4BCE] hover:underline cursor-pointer"
+              >
+                Set (m)
+              </button>
+            </form>
           </div>
 
           {/* Circular Progress Ring */}
@@ -256,15 +200,7 @@ function FocusPageContent() {
             </button>
             <button
               type="button"
-              onClick={async () => {
-                sessionCompletedRef.current = false;
-                const doneMins = Math.max(
-                  1,
-                  Math.round(elapsedSec / 60) || durationMin
-                );
-                await completeSession(doneMins);
-                setSecondsLeft(durationMin * 60);
-              }}
+              onClick={() => void completeEarly()}
               title="Catat sesi selesai sekarang"
               className="p-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
             >
@@ -272,15 +208,28 @@ function FocusPageContent() {
             </button>
           </div>
 
+          {/* Persistent Timer Indicator */}
+          <div className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Timer tersimpan permanen — tetap berjalan walau HP mati atau tab ditutup
+            </span>
+          </div>
+
           {/* Context Selectors */}
-          <div className="mt-8 w-full grid grid-cols-1 sm:grid-cols-2 gap-3 pt-6 border-t border-slate-100">
+          <div className="mt-6 w-full grid grid-cols-1 sm:grid-cols-2 gap-3 pt-6 border-t border-slate-100">
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">
                 Fokus untuk Tugas (Opsional)
               </label>
               <select
                 value={selectedTaskId}
-                onChange={(e) => setSelectedTaskId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedTaskId(id);
+                  const found = state.tasks.find((t) => t.id === id);
+                  if (found) setCategory(found.category);
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
               >
                 <option value="">Sesi fokus umum</option>
@@ -353,7 +302,11 @@ function FocusPageContent() {
 
 export default function FokusPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-slate-400">Memuat timer fokus...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm text-slate-400">Memuat timer fokus...</div>
+      }
+    >
       <FocusPageContent />
     </Suspense>
   );

@@ -24,9 +24,11 @@ import {
   X,
   Cloud,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { cn, getTodayISO } from "@/lib/utils";
 import { useAppData } from "@/context/AppDataContext";
+import { useFocusTimer } from "@/context/FocusTimerContext";
 import { QuickAddModal } from "@/components/modals/QuickAddModal";
 import { EveningReviewModal } from "@/components/modals/EveningReviewModal";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallPrompt";
@@ -60,15 +62,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const {
     loading,
+    syncing,
     isAuthenticated,
     userEmail,
     syncError,
     clearSyncError,
+    refreshCloudData,
     toastMessage,
     setQuickAddOpen,
     addTask,
     addHabit,
   } = useAppData();
+
+  const { running: focusRunning, secondsLeft: focusSecondsLeft } =
+    useFocusTimer();
+  const focusClockLabel = `${String(Math.floor(focusSecondsLeft / 60)).padStart(
+    2,
+    "0"
+  )}:${String(focusSecondsLeft % 60).padStart(2, "0")}`;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickInput, setQuickInput] = useState("");
@@ -159,12 +170,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </div>
           </Link>
-          <span
-            title={`Supabase Cloud (${userEmail})`}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200"
+          <button
+            type="button"
+            onClick={() => void refreshCloudData(false)}
+            disabled={syncing}
+            title={`Sinkronkan data Supabase (${userEmail})`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 transition cursor-pointer disabled:opacity-70"
           >
-            <Cloud className="w-3 h-3" /> Cloud
-          </span>
+            <Cloud className="w-3 h-3" />
+            <span>Cloud</span>
+            <RefreshCw className={cn("w-2.5 h-2.5", syncing && "animate-spin")} />
+          </button>
         </div>
 
         {/* + Tambah CTA */}
@@ -278,9 +294,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="p-4 border-t border-slate-100">
           <Link
             href="/fokus"
-            className="w-full py-2.5 px-4 rounded-full bg-[#5B4BCE] hover:bg-[#4A3BB8] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-indigo-200 transition active:scale-[0.98]"
+            className={cn(
+              "w-full py-2.5 px-4 rounded-full text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-indigo-200 transition active:scale-[0.98]",
+              focusRunning
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-[#5B4BCE] hover:bg-[#4A3BB8]"
+            )}
           >
-            <Timer className="w-4 h-4" /> Mulai Fokus
+            <Timer className={cn("w-4 h-4", focusRunning && "animate-pulse")} />
+            {focusRunning ? `Fokus · ${focusClockLabel}` : "Mulai Fokus"}
           </Link>
         </div>
       </aside>
@@ -293,7 +315,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <span className="font-extrabold text-base tracking-tight">RutinFlow</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {focusRunning && (
+            <Link
+              href="/fokus"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#5B4BCE] text-white text-[11px] font-extrabold tabular-nums shadow-xs"
+            >
+              <Timer className="w-3.5 h-3.5 animate-pulse" />
+              {focusClockLabel}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => void refreshCloudData(false)}
+            disabled={syncing}
+            title="Sinkronkan data cloud"
+            aria-label="Sinkronkan data cloud"
+            className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={cn("w-4 h-4", syncing && "animate-spin")} />
+          </button>
           <Link
             href="/jadwal"
             className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700"

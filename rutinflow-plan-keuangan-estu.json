@@ -1,0 +1,399 @@
+{
+  "profile": {
+    "id": "import-estu",
+    "display_name": "Estu",
+    "motto": "Jaga Spending Cap tetap, biarkan surplus videografi membangun aset.",
+    "bedtime_target": "23:00",
+    "sleep_hours_target": 7.5,
+    "city_id": "1301",
+    "city_name": "Kota Jakarta",
+    "xp_total": 0,
+    "coins": 0,
+    "level": 1,
+    "notifications_enabled": true
+  },
+  "goals": [
+    {
+      "id": "goal-m-dec-1",
+      "title": "Fondasi Asset Tracker (Cut-Off 25 Des) & Kunci Spending Cap Rp 750rb",
+      "scope": "monthly",
+      "category": "pribadi",
+      "year": 2026,
+      "month": 12,
+      "week_number": null,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-w-dec-4",
+      "title": "Buat Personal Balance Sheet #1 (25 Des) & Pisahkan Kantong Spending Rp 750rb",
+      "scope": "weekly",
+      "category": "pribadi",
+      "year": 2026,
+      "month": 12,
+      "week_number": 4,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-m-jan-1",
+      "title": "Jalankan Sistem Ngatur Duit Tanpa Ribet (Asset Tracker + Spending Cap Rp 750rb + Auto-Invest)",
+      "scope": "monthly",
+      "category": "pribadi",
+      "year": 2027,
+      "month": 1,
+      "week_number": null,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-m-jan-2",
+      "title": "Pertahankan Status 100% Bebas Utang Konsumtif & Zero PayLater",
+      "scope": "monthly",
+      "category": "pribadi",
+      "year": 2027,
+      "month": 1,
+      "week_number": null,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-m-jan-3",
+      "title": "Tingkatkan Income Freelance Videografi > Rp 800rb/bln (100% Surplus ke Aset)",
+      "scope": "monthly",
+      "category": "kerjaan",
+      "year": 2027,
+      "month": 1,
+      "week_number": null,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-w-jan-1",
+      "title": "Kunci Benteng Bebas Utang (Matikan PayLater & Cek Kebocoran Pengeluaran)",
+      "scope": "weekly",
+      "category": "pribadi",
+      "year": 2027,
+      "month": 1,
+      "week_number": 1,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-w-jan-2",
+      "title": "Riset Platform Legal OJK/Bappebti, Cek Management Fee & Mulai Investasi Rutin",
+      "scope": "weekly",
+      "category": "pribadi",
+      "year": 2027,
+      "month": 1,
+      "week_number": 2,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-w-jan-3",
+      "title": "Pelajari Sewa vs Beli & Susun Strategi Naikkan Income Videografi",
+      "scope": "weekly",
+      "category": "kerjaan",
+      "year": 2027,
+      "month": 1,
+      "week_number": 3,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    },
+    {
+      "id": "goal-w-jan-4",
+      "title": "Cut-Off Asset Tracker 25 Januari & Evaluasi Kenaikan Net Worth Bulan 1",
+      "scope": "weekly",
+      "category": "pribadi",
+      "year": 2027,
+      "month": 1,
+      "week_number": 4,
+      "progress_mode": "auto",
+      "manual_progress": 0,
+      "is_completed": false
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-fin-1",
+      "goal_id": "goal-m-dec-1",
+      "title": "Audit Aset Awal (Personal Balance Sheet Pertama)",
+      "description": "Langkah 1 Timothy Ronald: catat seluruh aset yang dimiliki saat ini sebagai titik awal Net Worth.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2026-12-24",
+      "scheduled_time": "20:00",
+      "estimated_minutes": 30,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 1,
+      "subtasks": [
+        { "id": "st-f1-1", "task_id": "task-fin-1", "title": "Catat semua saldo cash, rekening bank, e-wallet, tabungan & investasi saat ini", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f1-2", "task_id": "task-fin-1", "title": "Catat gear videografi milik sendiri di baris aset produktif (terpisah dari aset likuid)", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f1-3", "task_id": "task-fin-1", "title": "Konfirmasi liabilitas/utang = Rp 0 & hitung Total Net Worth awal", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-2",
+      "goal_id": "goal-w-dec-4",
+      "title": "Buat Sheet Asset Tracker Bulanan & Isi Cut-Off 25 Desember",
+      "description": "Tentukan tanggal cut-off tetap tanggal 25 setiap bulan untuk memantau naik/turunnya Net Worth.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2026-12-25",
+      "scheduled_time": "19:30",
+      "estimated_minutes": 30,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 2,
+      "subtasks": [
+        { "id": "st-f2-1", "task_id": "task-fin-2", "title": "Buat Google Sheet/Excel: kolom Cash, Dana Darurat, Investasi, Liabilitas, Net Worth", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f2-2", "task_id": "task-fin-2", "title": "Tambahkan kolom Catatan Alasan Net Worth Naik/Turun tiap bulan", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f2-3", "task_id": "task-fin-2", "title": "Isi snapshot baseline tanggal 25 Desember 2026", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-3",
+      "goal_id": "goal-m-dec-1",
+      "title": "Kunci Spending Cap Rp 750.000/bulan & Pisahkan Rekening/Kantong",
+      "description": "Langkah 2 Timothy Ronald: pakai nominal tetap (rekomendasi Rp 750rb/bln), bukan persen 50/30/20, dan pisahkan ke rekening khusus.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2026-12-26",
+      "scheduled_time": "19:30",
+      "estimated_minutes": 25,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 3,
+      "subtasks": [
+        { "id": "st-f3-1", "task_id": "task-fin-3", "title": "Review kecocokan angka Rp 750rb/bln (±Rp 25rb/hari, sudah termasuk hobi secukupnya)", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f3-2", "task_id": "task-fin-3", "title": "Siapkan Kantong/Rekening #1 khusus Spending Cap (QRIS & jajan harian)", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f3-3", "task_id": "task-fin-3", "title": "Siapkan Kantong/Rekening #2 khusus Dana Darurat & Investasi (pantang disentuh jajan)", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-4",
+      "goal_id": "goal-m-jan-3",
+      "title": "Terapkan Aturan Surplus Freelance Videografi = 100% Aset",
+      "description": "Saat penghasilan freelance naik di atas Rp 800rb, Spending Cap tetap Rp 750rb agar seluruh selisihnya mempercepat investasi.",
+      "category": "kerjaan",
+      "context_tag": "Keuangan",
+      "priority": "medium",
+      "scheduled_date": "2026-12-28",
+      "scheduled_time": "20:00",
+      "estimated_minutes": 20,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 4,
+      "subtasks": [
+        { "id": "st-f4-1", "task_id": "task-fin-4", "title": "Tetapkan target Dana Darurat mini: 3x Spending Cap = Rp 2.250.000", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f4-2", "task_id": "task-fin-4", "title": "Aturan Bulan 1-3: 60% surplus masuk Dana Darurat (RDPU), 40% mulai investasi pertumbuhan", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f4-3", "task_id": "task-fin-4", "title": "Aturan Bulan 4+: setelah Dana Darurat penuh, 80-100% surplus langsung masuk investasi", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-5",
+      "goal_id": "goal-m-jan-2",
+      "title": "Pasang Benteng Bebas Utang Konsumtif (Zero PayLater & Prinsip 3L)",
+      "description": "Karena sudah bebas utang, kunci kebiasaan agar tidak pernah terjebak cicilan konsumtif atau paylater.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2027-01-02",
+      "scheduled_time": "19:30",
+      "estimated_minutes": 20,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 5,
+      "subtasks": [
+        { "id": "st-f5-1", "task_id": "task-fin-5", "title": "Pastikan fitur PayLater / pinjaman konsumtif di e-commerce & e-wallet tidak diaktifkan", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f5-2", "task_id": "task-fin-5", "title": "Jika kelak memakai kartu kredit, kunci aturan: perlakukan seperti debit & bayar lunas 100%", "is_completed": false, "sort_order": 2 }
+      ]
+    },
+    {
+      "id": "task-fin-6",
+      "goal_id": "goal-w-jan-2",
+      "title": "Riset Platform Legal (OJK/Bappebti) & Cek Management Fee di Prospektus",
+      "description": "Langkah 4 Timothy Ronald: jangan sampai kehilangan uang di skema bodong dan hindari potongan biaya tahunan tinggi.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2027-01-07",
+      "scheduled_time": "20:00",
+      "estimated_minutes": 45,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 6,
+      "subtasks": [
+        { "id": "st-f6-1", "task_id": "task-fin-6", "title": "Verifikasi legalitas platform investasi resmi (OJK untuk RD/Saham, Bappebti untuk Kripto)", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f6-2", "task_id": "task-fin-6", "title": "Buka prospektus 2-3 Reksa Dana Pasar Uang & Indeks Saham lalu bandingkan expense ratio/fee", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f6-3", "task_id": "task-fin-6", "title": "Catat red-flag investasi bodong: robot trading, titip dana, money game, profit pasti tinggi", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-7",
+      "goal_id": "goal-m-jan-1",
+      "title": "Aktifkan Otomasi Investasi Rutin (Prinsip Time in The Market)",
+      "description": "Langkah 3 Timothy Ronald: konsisten beli otomatis setiap dapat penghasilan, bukan menunggu timing pasar.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2027-01-12",
+      "scheduled_time": "19:30",
+      "estimated_minutes": 30,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 7,
+      "subtasks": [
+        { "id": "st-f7-1", "task_id": "task-fin-7", "title": "Tentukan alokasi rutin sesuai usia muda (RDPU untuk Dana Darurat + Indeks Saham/Kripto terukur)", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f7-2", "task_id": "task-fin-7", "title": "Lakukan pembelian investasi rutin pertama & aktifkan jadwal auto-invest bulanan", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f7-3", "task_id": "task-fin-7", "title": "Terapkan aturan: tiap fee proyek videografi cair, langsung transfer porsi investasi di hari yang sama", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-8",
+      "goal_id": "goal-w-jan-3",
+      "title": "Pelajari Hitungan Sewa vs Beli & Rencana Naikkan Income Videografi",
+      "description": "Pahami unrecoverable cost agar tidak FOMO aset berat terlalu dini, sambil fokus memperbesar income videografi.",
+      "category": "kerjaan",
+      "context_tag": "Videografi & Keuangan",
+      "priority": "medium",
+      "scheduled_date": "2027-01-18",
+      "scheduled_time": "20:00",
+      "estimated_minutes": 35,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 8,
+      "subtasks": [
+        { "id": "st-f8-1", "task_id": "task-fin-8", "title": "Ringkas konsep unrecoverable cost sewa vs beli rumah (bunga, pajak, perawatan)", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f8-2", "task_id": "task-fin-8", "title": "Susun 3 paket jasa videografi (reels UMKM, dokumentasi event/kampus, retainer konten)", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f8-3", "task_id": "task-fin-8", "title": "Hubungi minimal 5 calon klien/UMKM untuk target proyek tambahan bulan ini", "is_completed": false, "sort_order": 3 }
+      ]
+    },
+    {
+      "id": "task-fin-9",
+      "goal_id": "goal-w-jan-4",
+      "title": "Cut-Off Asset Tracker #2 (25 Januari) & Evaluasi Net Worth Bulan 1",
+      "description": "Update Personal Balance Sheet tanggal 25 Januari dan catat penyebab kenaikan/penurunan Net Worth.",
+      "category": "pribadi",
+      "context_tag": "Keuangan",
+      "priority": "high",
+      "scheduled_date": "2027-01-25",
+      "scheduled_time": "19:30",
+      "estimated_minutes": 25,
+      "is_completed": false,
+      "is_extra": false,
+      "sort_order": 9,
+      "subtasks": [
+        { "id": "st-f9-1", "task_id": "task-fin-9", "title": "Update seluruh saldo Cash, Dana Darurat, dan Investasi per 25 Januari 2027", "is_completed": false, "sort_order": 1 },
+        { "id": "st-f9-2", "task_id": "task-fin-9", "title": "Bandingkan Net Worth 25 Jan vs 25 Des & tulis alasan naik/turunnya di sheet", "is_completed": false, "sort_order": 2 },
+        { "id": "st-f9-3", "task_id": "task-fin-9", "title": "Evaluasi apakah pengeluaran berhasil patuh di bawah Spending Cap Rp 750rb", "is_completed": false, "sort_order": 3 }
+      ]
+    }
+  ],
+  "habits": [
+    {
+      "id": "habit-fin-1",
+      "goal_id": "goal-m-jan-1",
+      "title": "Patuhi Spending Cap (Tanpa Jajan Impulsif)",
+      "icon": "shield",
+      "color": "#16A34A",
+      "frequency": "daily",
+      "time_of_day": "malam",
+      "monthly_target": 26,
+      "is_active": true,
+      "sort_order": 1
+    },
+    {
+      "id": "habit-fin-2",
+      "goal_id": "goal-m-jan-1",
+      "title": "Cek Sisa Kantong Spending Cap (2 Menit)",
+      "icon": "wallet",
+      "color": "#2563EB",
+      "frequency": "daily",
+      "time_of_day": "malam",
+      "monthly_target": 25,
+      "is_active": true,
+      "sort_order": 2
+    },
+    {
+      "id": "habit-fin-3",
+      "goal_id": "goal-m-jan-3",
+      "title": "Upgrade Skill / Outreach Klien Videografi 30m",
+      "icon": "video",
+      "color": "#7C3AED",
+      "frequency": "daily",
+      "time_of_day": "siang",
+      "monthly_target": 20,
+      "is_active": true,
+      "sort_order": 3
+    }
+  ],
+  "habitLogs": [],
+  "timeBlocks": [],
+  "focusSessions": [],
+  "countdowns": [
+    {
+      "id": "cd-fin-1",
+      "title": "Cut-Off Asset Tracker #1",
+      "category": "pribadi",
+      "target_date": "2026-12-25",
+      "is_pinned": true
+    },
+    {
+      "id": "cd-fin-2",
+      "title": "Cut-Off Asset Tracker #2 & Evaluasi Net Worth",
+      "category": "pribadi",
+      "target_date": "2027-01-25",
+      "is_pinned": false
+    }
+  ],
+  "dailyCheckins": [],
+  "monthlyReflections": [
+    {
+      "id": "ref-dec-1",
+      "year": 2026,
+      "month": 12,
+      "type": "monthly_learning",
+      "content": "Spending Cap tetap Rp 750rb/bln: setiap kenaikan income videografi otomatis jadi bahan bakar aset.",
+      "sort_order": 1
+    },
+    {
+      "id": "ref-jan-1",
+      "year": 2027,
+      "month": 1,
+      "type": "monthly_learning",
+      "content": "Jaga Spending Cap tetap Rp 750rb meski income videografi naik — 100% selisihnya masuk Dana Darurat & Investasi.",
+      "sort_order": 1
+    },
+    {
+      "id": "ref-jan-2",
+      "year": 2027,
+      "month": 1,
+      "type": "monthly_learning",
+      "content": "Time in the market mengalahkan timing the market: konsisten investasi di instrumen legal berbiaya (fee) rendah.",
+      "sort_order": 2
+    },
+    {
+      "id": "ref-jan-3",
+      "year": 2027,
+      "month": 1,
+      "type": "monthly_learning",
+      "content": "Pertahankan status bebas utang konsumtif, jauhi skema bodong, dan fokus perbesar skill videografi di usia muda.",
+      "sort_order": 3
+    }
+  ],
+  "xpEvents": []
+}

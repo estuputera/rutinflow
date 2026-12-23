@@ -62,10 +62,12 @@ function createEmptyState(userId = "", displayName = "Kamu"): AppDataState {
 interface AppDataContextValue {
   state: AppDataState;
   loading: boolean;
+  syncing: boolean;
   isAuthenticated: boolean;
   userEmail: string | null;
   syncError: string | null;
   clearSyncError: () => void;
+  refreshCloudData: (silent?: boolean) => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   // Profile
@@ -125,6 +127,7 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppDataState>(() => createEmptyState());
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -133,6 +136,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [eveningReviewOpen, setEveningReviewOpen] = useState(false);
 
   const loadedUserRef = useRef<string | null>(null);
+  const currentUserRef = useRef<User | null>(null);
+  const lastSyncMsRef = useRef<number>(0);
 
   const clearSyncError = useCallback(() => setSyncError(null), []);
 
@@ -164,6 +169,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const clearSessionState = useCallback(() => {
     loadedUserRef.current = null;
+    currentUserRef.current = null;
     setUserId(null);
     setUserEmail(null);
     setSyncError(null);
@@ -176,9 +182,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const supabase = createSupabaseBrowserClient();
       if (!supabase) return;
 
+      setSyncing(true);
       setUserId(user.id);
       setUserEmail(user.email ?? null);
       loadedUserRef.current = user.id;
+      currentUserRef.current = user;
+      lastSyncMsRef.current = Date.now();
       setSyncError(null);
 
       const [
@@ -272,9 +281,53 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         xpEvents: [],
       });
       setLoading(false);
+      setSyncing(false);
     },
     [reportDbError]
   );
+
+  const refreshCloudData = useCallback(
+    async (silent = false) => {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      const now = Date.now();
+      if (silent && now - lastSyncMsRef.current < 4000) return;
+
+      let user = currentUserRef.current;
+      if (!user) {
+        const {
+          data: { user: fetched },
+        } = await supabase.auth.getUser();
+        user = fetched;
+      }
+      if (!user) return;
+      await loadCloudData(user);
+      if (!silent) {
+        showToast("Data cloud disinkronkan");
+      }
+    },
+    [loadCloudData, showToast]
+  );
+
+  // Auto-sync otomatis saat kembali ke aplikasi (APK HP / tab browser / koneksi online)
+  useEffect(() => {
+    if (!userId || typeof window === "undefined") return;
+
+    const handleVisibleOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      void refreshCloudData(true);
+    };
+
+    window.addEventListener("focus", handleVisibleOrFocus);
+    window.addEventListener("online", handleVisibleOrFocus);
+    document.addEventListener("visibilitychange", handleVisibleOrFocus);
+
+    return () => {
+      window.removeEventListener("focus", handleVisibleOrFocus);
+      window.removeEventListener("online", handleVisibleOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibleOrFocus);
+    };
+  }, [userId, refreshCloudData]);
 
   useEffect(() => {
     let active = true;
@@ -1337,10 +1390,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       loading,
+      syncing,
       isAuthenticated: Boolean(userId),
       userEmail,
       syncError,
       clearSyncError,
+      refreshCloudData,
       toastMessage,
       showToast,
       updateProfile,
@@ -1379,10 +1434,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       loading,
+      syncing,
       userId,
       userEmail,
       syncError,
       clearSyncError,
+      refreshCloudData,
       toastMessage,
       showToast,
       updateProfile,
