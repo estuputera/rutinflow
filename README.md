@@ -1,5 +1,11 @@
 # RutinFlow — Manajemen Waktu, Goals, Tugas (Kerjaan/Kuliah) & Habit Tracker
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-rutinflowapp.vercel.app-2563EB?style=for-the-badge&logo=vercel&logoColor=white)](https://rutinflowapp.vercel.app/)
+[![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Cloud%20Sync-3ECF8E?style=for-the-badge&logo=supabase&logoColor=0f172a)](https://supabase.com/)
+
+🌐 **[Buka Aplikasi Live → https://rutinflowapp.vercel.app/](https://rutinflowapp.vercel.app/)**
+
 Aplikasi web pribadi responsif (PWA) berbasis **Next.js App Router + Tailwind CSS + Supabase**, siap dijalankan secara lokal dan di-deploy gratis ke **Vercel (Hobby)** + **Supabase (Free Tier)**.
 
 ## Fitur Utama
