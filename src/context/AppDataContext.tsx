@@ -14,6 +14,7 @@ import type {
   AppDataState,
   Countdown,
   DailyCheckin,
+  FocusRewardResult,
   FocusSession,
   Goal,
   Habit,
@@ -26,8 +27,12 @@ import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
-import { computeLevelInfo } from "@/lib/gamification";
-import { generateId, PRIORITY_META } from "@/lib/utils";
+import { computeLevelInfo, getFocusComboInfo } from "@/lib/gamification";
+import {
+  generateId,
+  getTodayISO,
+  PRIORITY_META,
+} from "@/lib/utils";
 
 const LEGACY_LOCAL_STORAGE_KEY = "rutinflow_state_v1";
 
@@ -100,7 +105,10 @@ interface AppDataContextValue {
   addTimeBlock: (tb: Omit<TimeBlock, "id">) => Promise<void>;
   deleteTimeBlock: (id: string) => Promise<void>;
   // Focus Sessions
-  addFocusSession: (session: Omit<FocusSession, "id">) => Promise<void>;
+  addFocusSession: (
+    session: Omit<FocusSession, "id">,
+    options?: { isPureFocus?: boolean }
+  ) => Promise<FocusRewardResult | null>;
   // Countdowns
   addCountdown: (cd: Omit<Countdown, "id">) => Promise<void>;
   deleteCountdown: (id: string) => Promise<void>;
@@ -991,8 +999,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addFocusSession = useCallback(
-    async (session: Omit<FocusSession, "id">) => {
-      if (!userId) return;
+    async (
+      session: Omit<FocusSession, "id">,
+      options?: { isPureFocus?: boolean }
+    ): Promise<FocusRewardResult | null> => {
+      if (!userId) return null;
+      const isPureFocus = Boolean(options?.isPureFocus);
+      const todayISO = getTodayISO();
+      const comboInfo = getFocusComboInfo(state.focusSessions, todayISO);
+
       const id = generateId();
       const newFs: FocusSession = {
         ...session,
@@ -1008,13 +1023,41 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase
           .from("focus_sessions")
           .insert({ ...newFs, user_id: userId });
-        if (reportDbError(error, "simpan sesi fokus")) return;
+        if (reportDbError(error, "simpan sesi fokus")) return null;
       }
-      const xp = Math.max(15, Math.round(session.duration_minutes * 0.8));
-      await awardXp(xp, 20, "focus", newFs.id);
-      showToast(`Sesi fokus ${session.duration_minutes} menit tercatat! +${xp} XP`);
+
+      const baseXp = Math.max(15, Math.round(session.duration_minutes * 0.8));
+      const baseCoins = 20;
+      const comboXp = Math.round(baseXp * comboInfo.multiplier);
+      const coinsAwarded = Math.round(baseCoins * comboInfo.multiplier);
+      const pureFocusBonusXp = isPureFocus ? Math.round(comboXp * 0.25) : 0;
+      const xpAwarded = comboXp + pureFocusBonusXp;
+
+      await awardXp(xpAwarded, coinsAwarded, "focus", newFs.id);
+
+      const parts: string[] = [
+        `Sesi #${comboInfo.currentSessionNumber} (${session.duration_minutes}m) selesai! +${xpAwarded} XP, +${coinsAwarded} koin`,
+      ];
+      if (comboInfo.multiplier > 1) {
+        parts.push(`Combo ${comboInfo.multiplier}x`);
+      }
+      if (isPureFocus && pureFocusBonusXp > 0) {
+        parts.push(`Fokus Murni +${pureFocusBonusXp} XP`);
+      }
+      showToast(parts.join(" · "));
+
+      return {
+        xpAwarded,
+        coinsAwarded,
+        baseXp,
+        baseCoins,
+        comboMultiplier: comboInfo.multiplier,
+        sessionNumberToday: comboInfo.currentSessionNumber,
+        pureFocusBonusXp,
+        isPureFocus,
+      };
     },
-    [userId, reportDbError, awardXp, showToast]
+    [userId, state.focusSessions, reportDbError, awardXp, showToast]
   );
 
   const addCountdown = useCallback(

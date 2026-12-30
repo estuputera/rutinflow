@@ -40,3 +40,6 @@ android/local.properties
 *.keystore
 *.apk
 .api-stash-tmp/
+
+.vercel
+.env*

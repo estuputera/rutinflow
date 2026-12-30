@@ -5,52 +5,11 @@ import { MapPin, MoonStar, Clock, RefreshCw } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
 import type { PrayerTimes } from "@/types";
 import { cn, formatDateLongID, getTodayISO } from "@/lib/utils";
-
-const CITIES = [
-  { id: "1301", name: "Kota Jakarta" },
-  { id: "1219", name: "Kota Bandung" },
-  { id: "1638", name: "Kota Surabaya" },
-  { id: "1505", name: "Kota Yogyakarta" },
-  { id: "1433", name: "Kota Semarang" },
-  { id: "1225", name: "Kota Depok" },
-  { id: "1221", name: "Kota Bekasi" },
-  { id: "1222", name: "Kota Bogor" },
-  { id: "1107", name: "Kota Tangerang" },
-  { id: "1634", name: "Kota Malang" },
-  { id: "0228", name: "Kota Medan" },
-  { id: "2622", name: "Kota Makassar" },
-  { id: "1709", name: "Kota Denpasar" },
-  { id: "0816", name: "Kota Palembang" },
-  { id: "2309", name: "Kota Balikpapan" },
-];
-
-function getNextPrayer(times: PrayerTimes | null): string | null {
-  if (!times) return null;
-  const now = new Date();
-  const curMin = now.getHours() * 60 + now.getMinutes();
-  const list = [
-    { key: "Subuh", val: times.subuh },
-    { key: "Dzuhur", val: times.dzuhur },
-    { key: "Ashar", val: times.ashar },
-    { key: "Maghrib", val: times.maghrib },
-    { key: "Isya", val: times.isya },
-  ];
-  for (const item of list) {
-    const [h, m] = item.val.split(":").map(Number);
-    if (h * 60 + m > curMin) return item.key;
-  }
-  return "Subuh";
-}
-
-const FALLBACK_SCHEDULE = {
-  imsak: "04:10",
-  subuh: "04:20",
-  terbit: "05:38",
-  dzuhur: "11:55",
-  ashar: "15:18",
-  maghrib: "18:05",
-  isya: "19:19",
-};
+import {
+  fetchTodayPrayerTimes,
+  getNextPrayerInfo,
+  PRAYER_CITIES,
+} from "@/lib/prayerTimes";
 
 export default function JadwalSholatPage() {
   const { state, updateProfile } = useAppData();
@@ -68,48 +27,21 @@ export default function JadwalSholatPage() {
 
   async function fetchSchedule(targetCityId: string) {
     setLoading(true);
-    const [year, month, day] = todayISO.split("-");
     try {
-      const url = `https://api.myquran.com/v2/sholat/jadwal/${encodeURIComponent(
-        targetCityId
-      )}/${year}/${month}/${day}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("MyQuran API error");
-      const json = await res.json();
-      const jadwal = json?.data?.jadwal;
-      if (!jadwal) throw new Error("Invalid schedule payload");
-
-      setTimes({
-        date: todayISO,
-        city: json?.data?.lokasi || "Indonesia",
-        imsak: jadwal.imsak,
-        subuh: jadwal.subuh,
-        terbit: jadwal.terbit,
-        dzuhur: jadwal.dzuhur,
-        ashar: jadwal.ashar,
-        maghrib: jadwal.maghrib,
-        isya: jadwal.isya,
-      });
-    } catch {
-      const fallbackCity =
-        CITIES.find((c) => c.id === targetCityId)?.name ||
-        "Estimasi Waktu Lokal";
-      setTimes({
-        date: todayISO,
-        city: `${fallbackCity} (Offline)`,
-        ...FALLBACK_SCHEDULE,
-      });
+      const result = await fetchTodayPrayerTimes(targetCityId, todayISO);
+      setTimes(result);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    fetchSchedule(cityId);
+    void fetchSchedule(cityId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cityId]);
 
-  const nextPrayer = getNextPrayer(times);
+  const nextPrayerInfo = getNextPrayerInfo(times);
+  const nextPrayer = nextPrayerInfo?.name ?? null;
 
   const rows = times
     ? [
@@ -142,14 +74,14 @@ export default function JadwalSholatPage() {
             onChange={(e) => {
               const id = e.target.value;
               setCityId(id);
-              const found = CITIES.find((c) => c.id === id);
+              const found = PRAYER_CITIES.find((c) => c.id === id);
               if (found) {
                 updateProfile({ city_id: found.id, city_name: found.name });
               }
             }}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold dark:text-slate-100"
           >
-            {CITIES.map((c) => (
+            {PRAYER_CITIES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

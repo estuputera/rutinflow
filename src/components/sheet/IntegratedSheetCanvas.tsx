@@ -14,6 +14,7 @@ import {
 interface Props {
   report: MonthlySheetReport;
   profile: Profile;
+  dailyWins?: { date: string; text: string }[];
 }
 
 function DonutSvg({
@@ -147,7 +148,7 @@ const CAT_EMOJI: Record<Category, string> = {
 };
 
 export const IntegratedSheetCanvas = React.forwardRef<HTMLDivElement, Props>(
-  function IntegratedSheetCanvas({ report, profile }, ref) {
+  function IntegratedSheetCanvas({ report, profile, dailyWins = [] }, ref) {
     const monthName = MONTHS_ID[report.month - 1];
     const monthShort = monthName.slice(0, 3).toUpperCase();
     const monthNum = String(report.month).padStart(2, "0");
@@ -1038,6 +1039,31 @@ export const IntegratedSheetCanvas = React.forwardRef<HTMLDivElement, Props>(
             </div>
           </div>
         </div>
+
+        {/* ROW 8: CATATAN KEMENANGAN KECIL (Clean Paper Style for PDF/PNG Print) */}
+        {dailyWins.length > 0 && (
+          <div className="mt-2 border border-slate-200 rounded-lg overflow-hidden">
+            <div className="bg-[#E7F7EC] text-[10px] font-extrabold text-slate-700 py-1 px-3 uppercase border-b border-slate-200 flex items-center justify-between">
+              <span>CATATAN KEMENANGAN KECIL ({dailyWins.length})</span>
+              <span className="text-[9px] font-semibold text-emerald-700">
+                Daily Win Log
+              </span>
+            </div>
+            <div className="p-2.5 grid grid-cols-3 gap-2 bg-white text-[9.5px] text-slate-700">
+              {dailyWins.slice(0, 9).map((w) => (
+                <div
+                  key={w.date}
+                  className="border border-slate-100 rounded-md px-2 py-1.5 bg-slate-50/50"
+                >
+                  <span className="font-extrabold text-emerald-700 mr-1.5">
+                    {w.date.slice(8, 10)}/{w.date.slice(5, 7)}:
+                  </span>
+                  <span>{w.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

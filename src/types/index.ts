@@ -117,7 +117,36 @@ export interface DailyCheckin {
   mood?: MoodType | null;
   sleep_hours?: number | null;
   evening_note?: string;
+  daily_win?: string;
   closed_day: boolean;
+}
+
+export interface RewardItem {
+  id: string;
+  title: string;
+  cost: number;
+  icon: string;
+  description?: string;
+  times_redeemed: number;
+}
+
+export interface FocusRewardResult {
+  xpAwarded: number;
+  coinsAwarded: number;
+  baseXp: number;
+  baseCoins: number;
+  comboMultiplier: number;
+  sessionNumberToday: number;
+  pureFocusBonusXp: number;
+  isPureFocus: boolean;
+}
+
+export interface FocusBridgePayload {
+  isFocusActive: boolean;
+  endTime: number | null;
+  remainingMinutes: number;
+  blockedDomains: string[];
+  updatedAt: number;
 }
 
 export interface MonthlyReflection {

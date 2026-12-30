@@ -1,5 +1,8 @@
-import type { AppDataState, HabitLog } from "@/types";
+import type { AppDataState, FocusSession, HabitLog } from "@/types";
 import { addDaysISO, getTodayISO, isoTimestampToLocalDate } from "./utils";
+
+export const STREAK_SHIELD_COST = 150;
+export const MAX_STREAK_SHIELDS = 2;
 
 export interface LevelInfo {
   level: number;
@@ -89,6 +92,105 @@ export function computeBestHabitStreakInMonth(
     }
   }
   return best;
+}
+
+/** Mengumpulkan seluruh tanggal lokal (YYYY-MM-DD) yang memiliki aktivitas produktif */
+export function getActiveDatesSet(state: AppDataState): Set<string> {
+  const active = new Set<string>();
+
+  for (const log of state.habitLogs) {
+    if (log.completed && log.log_date) {
+      active.add(isoTimestampToLocalDate(log.log_date));
+    }
+  }
+  for (const task of state.tasks) {
+    if (task.is_completed) {
+      const dateISO = task.completed_at
+        ? isoTimestampToLocalDate(task.completed_at)
+        : isoTimestampToLocalDate(task.scheduled_date);
+      if (dateISO) active.add(dateISO);
+    }
+  }
+  for (const fs of state.focusSessions) {
+    if (fs.completed && fs.duration_minutes > 0) {
+      const dateISO = isoTimestampToLocalDate(fs.ended_at || fs.started_at);
+      if (dateISO) active.add(dateISO);
+    }
+  }
+  for (const dc of state.dailyCheckins) {
+    if (dc.checkin_date) {
+      active.add(isoTimestampToLocalDate(dc.checkin_date));
+    }
+  }
+
+  return active;
+}
+
+/** Menghitung Streak Global berdasarkan tanggal lokal & tanggal yang dilindungi Perisai Streak */
+export function computeGlobalStreak(
+  state: AppDataState,
+  todayISO: string = getTodayISO(),
+  protectedDates: string[] = []
+): number {
+  const active = getActiveDatesSet(state);
+  const protectedSet = new Set(protectedDates);
+
+  const isDayCounted = (iso: string) => active.has(iso) || protectedSet.has(iso);
+
+  let streak = 0;
+  let cursor = todayISO;
+
+  if (!isDayCounted(cursor)) {
+    cursor = addDaysISO(cursor, -1);
+  }
+  while (isDayCounted(cursor)) {
+    // Hanya tambah streak jika hari tersebut aktif atau dilindungi perisai
+    streak += 1;
+    cursor = addDaysISO(cursor, -1);
+  }
+  return streak;
+}
+
+export interface FocusComboInfo {
+  completedTodayCount: number;
+  currentSessionNumber: number; // Sesi berikutnya yang sedang/akan dijalankan
+  multiplier: number; // 1 | 1.25 | 1.5
+  badgeLabel: string;
+}
+
+/** Menghitung Combo / Multiplier sesi fokus pada hari lokal yang sama */
+export function getFocusComboInfo(
+  focusSessions: FocusSession[],
+  todayISO: string = getTodayISO()
+): FocusComboInfo {
+  const completedTodayCount = focusSessions.filter(
+    (f) =>
+      f.completed &&
+      f.duration_minutes >= 1 &&
+      isoTimestampToLocalDate(f.ended_at || f.started_at) === todayISO
+  ).length;
+
+  const currentSessionNumber = completedTodayCount + 1;
+  let multiplier = 1;
+  if (currentSessionNumber === 2) {
+    multiplier = 1.25;
+  } else if (currentSessionNumber >= 3) {
+    multiplier = 1.5;
+  }
+
+  const badgeLabel =
+    multiplier >= 1.5
+      ? "Combo 1.5x Aktif 🔥"
+      : multiplier >= 1.25
+      ? "Combo 1.25x Aktif ⚡"
+      : "Sesi #1 · 1x (Normal)";
+
+  return {
+    completedTodayCount,
+    currentSessionNumber,
+    multiplier,
+    badgeLabel,
+  };
 }
 
 export interface DailyQuest {

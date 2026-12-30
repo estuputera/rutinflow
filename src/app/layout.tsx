@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppDataProvider } from "@/context/AppDataContext";
+import { EnhancementsProvider } from "@/context/EnhancementsContext";
 import { FocusTimerProvider } from "@/context/FocusTimerContext";
 import { AppShell } from "@/components/layout/AppShell";
 
@@ -38,8 +39,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('rutinflow_theme_v1');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -54,9 +60,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen antialiased">
         <AppDataProvider>
-          <FocusTimerProvider>
-            <AppShell>{children}</AppShell>
-          </FocusTimerProvider>
+          <EnhancementsProvider>
+            <FocusTimerProvider>
+              <AppShell>{children}</AppShell>
+            </FocusTimerProvider>
+          </EnhancementsProvider>
         </AppDataProvider>
       </body>
     </html>

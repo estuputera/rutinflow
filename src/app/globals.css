@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg-canvas: #f4f7fb;
@@ -10,11 +11,20 @@
   --brand-purple: #5b4bce;
 }
 
+html.dark {
+  --bg-canvas: #0b1120;
+  --surface: #111827;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  color-scheme: dark;
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--text-main);
   font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* Subtle scrollbar */
@@ -29,6 +39,9 @@ body {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
@@ -40,6 +53,7 @@ body {
   }
   body {
     background: #ffffff !important;
+    color: #0f172a !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -52,5 +66,7 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 }

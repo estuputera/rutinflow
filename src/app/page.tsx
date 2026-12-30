@@ -15,8 +15,11 @@ import {
   Flag,
   Coins,
   FileSpreadsheet,
+  Shield,
+  Award,
 } from "lucide-react";
 import { useAppData } from "@/context/AppDataContext";
+import { useEnhancements } from "@/context/EnhancementsContext";
 import {
   CATEGORY_META,
   cn,
@@ -32,19 +35,39 @@ import {
   computeLevelInfo,
   getDailyQuests,
 } from "@/lib/gamification";
-import type { Category, TimeOfDay } from "@/types";
+import type { Category, MoodType, TimeOfDay } from "@/types";
+
+const QUICK_MOODS: MoodType[] = [
+  "happy",
+  "loved",
+  "calm",
+  "okay",
+  "tired",
+  "sad",
+  "stressed",
+];
 
 export default function TodayPage() {
   const {
     state,
     toggleTask,
     toggleHabitLog,
+    upsertDailyCheckin,
     setQuickAddOpen,
     setEveningReviewOpen,
   } = useAppData();
 
+  const {
+    globalStreak,
+    streakShields,
+    getDailyWin,
+    saveDailyWin,
+  } = useEnhancements();
+
   const [catFilter, setCatFilter] = useState<"all" | Category>("all");
   const [questIdx, setQuestIdx] = useState(0);
+  const [winDraft, setWinDraft] = useState("");
+  const [editingWin, setEditingWin] = useState(false);
 
   const now = new Date();
   const todayISO = getTodayISO();
@@ -119,6 +142,23 @@ export default function TodayPage() {
   const todayCheckin = state.dailyCheckins.find(
     (c) => c.checkin_date === todayISO
   );
+  const savedDailyWin = getDailyWin(todayISO);
+
+  async function handleQuickMoodTap(mood: MoodType) {
+    await upsertDailyCheckin({
+      checkin_date: todayISO,
+      mood,
+      sleep_hours: todayCheckin?.sleep_hours ?? null,
+      evening_note: savedDailyWin || todayCheckin?.evening_note || "",
+      closed_day: todayCheckin?.closed_day ?? false,
+    });
+  }
+
+  async function handleSaveDailyWin(e: React.FormEvent) {
+    e.preventDefault();
+    await saveDailyWin(todayISO, winDraft);
+    setEditingWin(false);
+  }
 
   const heroGradient =
     period === "malam"
@@ -141,7 +181,7 @@ export default function TodayPage() {
         {/* Left Primary Column */}
         <div className="xl:col-span-8 space-y-4">
           {/* Dynamic Hero Banner (ala Rutin) */}
-          <div className="bg-white rounded-3xl shadow-xs border border-slate-200/70 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xs border border-slate-200/70 dark:border-slate-800 overflow-hidden">
             <div
               className={cn(
                 "relative bg-gradient-to-br text-white p-6 pb-8 overflow-hidden",
@@ -202,7 +242,7 @@ export default function TodayPage() {
 
             {/* Gamification Bar */}
             <div className="px-5 py-4 flex items-center gap-4">
-              <div className="-mt-10 relative z-10 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white border-4 border-white shadow-md flex flex-col items-center justify-center shrink-0">
+              <div className="-mt-10 relative z-10 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white border-4 border-white dark:border-slate-900 shadow-md flex flex-col items-center justify-center shrink-0">
                 <span className="text-[9px] font-bold tracking-wider uppercase opacity-80 leading-none">
                   LV
                 </span>
@@ -212,22 +252,41 @@ export default function TodayPage() {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-bold text-slate-900 text-sm sm:text-base leading-tight">
+                    <h2 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base leading-tight">
                       {levelInfo.title}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {levelInfo.tier} · {levelInfo.currentXpInLevel} /{" "}
                       {levelInfo.xpNeededForNext} XP
                     </p>
                   </div>
-                  <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold shrink-0">
-                    <Coins className="w-3.5 h-3.5 text-amber-500" />
-                    {state.profile.coins}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Link
+                      href="/hadiah"
+                      title="Streak Global & Perisai Streak"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-950/60 border border-orange-200 dark:border-orange-800/70 text-orange-700 dark:text-orange-300 text-xs font-extrabold"
+                    >
+                      <Flame className="w-3.5 h-3.5 text-orange-500 fill-orange-500" />
+                      {globalStreak}
+                      <span className="w-px h-3 bg-orange-200 dark:bg-orange-800" />
+                      <Shield className="w-3.5 h-3.5 text-sky-500 fill-sky-500/20" />
+                      <span className="text-sky-700 dark:text-sky-300">
+                        {streakShields}
+                      </span>
+                    </Link>
+                    <Link
+                      href="/hadiah"
+                      title="Buka Toko Hadiah"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-300 text-xs font-bold"
+                    >
+                      <Coins className="w-3.5 h-3.5 text-amber-500" />
+                      {state.profile.coins}
+                    </Link>
                   </div>
                 </div>
-                <div className="mt-2 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div className="mt-2 h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-500"
                     style={{ width: `${Math.max(4, levelInfo.progressPct)}%` }}
@@ -286,7 +345,7 @@ export default function TodayPage() {
           </div>
 
           {/* TUGAS HARI INI Card */}
-          <section className="bg-white rounded-3xl shadow-xs border border-slate-200/70 p-5">
+          <section className="bg-white dark:bg-slate-900 rounded-3xl shadow-xs border border-slate-200/70 dark:border-slate-800 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-blue-600" />
@@ -424,7 +483,7 @@ export default function TodayPage() {
           </section>
 
           {/* HABIT HARI INI Card */}
-          <section className="bg-white rounded-3xl shadow-xs border border-slate-200/70 p-5">
+          <section className="bg-white dark:bg-slate-900 rounded-3xl shadow-xs border border-slate-200/70 dark:border-slate-800 p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-600" />
@@ -552,47 +611,100 @@ export default function TodayPage() {
 
         {/* Right Companion Column */}
         <div className="xl:col-span-4 space-y-4">
-          {/* Mood & Sleep Today Card */}
-          <div className="bg-white rounded-3xl shadow-xs border border-slate-200/70 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                Mood & Tidur Hari Ini
+          {/* Mood 1-Tap & Daily Win Log Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xs border border-slate-200/70 dark:border-slate-800 p-5 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Mood &amp; Kemenangan Kecil
               </h3>
               <button
                 type="button"
                 onClick={() => setEveningReviewOpen(true)}
-                className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               >
-                {todayCheckin ? "Ubah" : "Catat"}
+                {todayCheckin?.sleep_hours ? `Tidur ${todayCheckin.sleep_hours}j` : "Set Tidur"}
               </button>
             </div>
-            {todayCheckin && todayCheckin.mood ? (
-              <div className="flex items-center gap-3.5 bg-slate-50 rounded-2xl p-3.5">
-                <div className="text-3xl">
-                  {MOOD_META[todayCheckin.mood].emoji}
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-800">
-                    {MOOD_META[todayCheckin.mood].label}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Tidur: <strong>{todayCheckin.sleep_hours ?? "-"} jam</strong>
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEveningReviewOpen(true)}
-                className="w-full py-3.5 px-4 rounded-2xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/40 transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" /> Log Mood & Jam Tidur Hari Ini
-              </button>
+
+            {/* 1-Tap Mood Row */}
+            <div className="grid grid-cols-7 gap-1">
+              {QUICK_MOODS.map((m) => {
+                const meta = MOOD_META[m];
+                const active = todayCheckin?.mood === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    title={meta.label}
+                    onClick={() => void handleQuickMoodTap(m)}
+                    className={cn(
+                      "flex flex-col items-center justify-center py-1.5 rounded-xl border transition cursor-pointer",
+                      active
+                        ? "border-blue-500 bg-blue-50 dark:bg-blue-950/60 scale-105 shadow-xs"
+                        : "border-transparent hover:bg-slate-100 dark:hover:bg-slate-800"
+                    )}
+                  >
+                    <span className="text-lg leading-none">{meta.emoji}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {todayCheckin?.mood && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                Mood hari ini:{" "}
+                <strong className="text-slate-800 dark:text-slate-200">
+                  {MOOD_META[todayCheckin.mood].label}
+                </strong>
+              </p>
             )}
+
+            {/* Daily Win Log (1 catatan per hari lokal, bisa diedit) */}
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Catatan Kemenangan Kecil</span>
+              </div>
+
+              {savedDailyWin && !editingWin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWinDraft(savedDailyWin);
+                    setEditingWin(true);
+                  }}
+                  title="Klik untuk mengedit catatan hari ini"
+                  className="w-full text-left px-3.5 py-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-emerald-900 dark:text-emerald-100 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition cursor-pointer"
+                >
+                  <p className="font-semibold leading-relaxed">
+                    ✨ {savedDailyWin}
+                  </p>
+                  <p className="text-[10px] text-emerald-700/75 dark:text-emerald-400 mt-1">
+                    Ketuk untuk mengedit ({todayISO})
+                  </p>
+                </button>
+              ) : (
+                <form onSubmit={(e) => void handleSaveDailyWin(e)} className="flex gap-2">
+                  <input
+                    value={winDraft}
+                    onChange={(e) => setWinDraft(e.target.value)}
+                    placeholder="1 hal kecil yang berhasil kamu lakukan hari ini?"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Simpan
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
 
           {/* Today's Time Blocking */}
-          <div className="bg-white rounded-3xl shadow-xs border border-slate-200/70 p-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xs border border-slate-200/70 dark:border-slate-800 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 Jadwal & Time Block

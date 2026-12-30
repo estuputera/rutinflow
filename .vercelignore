@@ -1,0 +1,13 @@
+# Ignore native mobile/desktop & build folders when deploying web to Vercel
+android
+electron
+dist-desktop
+out
+.next
+node_modules
+.git
+*.apk
+*.exe
+*.dmg
+*.AppImage
+rutinflow-plan-keuangan-estu.json
